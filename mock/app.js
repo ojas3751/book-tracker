@@ -38,6 +38,7 @@
     format: { any: 'すべて', tankobon: '単行本', bunko: '文庫', shinsho: '新書', comic: 'コミック' },
     size: { 1: '単行本', 2: '文庫', 3: '新書', 9: 'コミック' },
     category: { new: '新刊', backlist: '既刊', variant: '別版' },
+    reason: { comicalize: 'コミカライズ', other: '別作品', variant: '別版' },
   };
 
   const SORTS = [
@@ -74,6 +75,8 @@
     theme: pref.get('mock.theme', 'auto'), // auto（端末に合わせる）／light／dark
     volOrder: pref.get('mock.vol.order', 'desc'), // シリーズページの巻の並び（発売日の新しい順／古い順）
     candsOpen: pref.get('mock.cands.open', '1') === '1', // シリーズページの新刊候補を開いているか
+    // 設定の「未所持の既刊も表示する」。本番ではサーバーに保存する設定なので、モックではページを開いている間だけ覚える
+    showBacklist: false,
     sort: 'date-desc',
     q: '',
     filters: { read: new Set(), purchase: new Set(), media: new Set(), tracking: false, tags: new Set(), tagMode: 'and' },
@@ -110,11 +113,17 @@
   const bookById = (id) => D.books.find((b) => b.id === id);
   const tagName = (id) => (D.tags.find((t) => t.id === id) || {}).name;
   const booksOf = (sid) => D.books.filter((b) => b.seriesId === sid).sort((a, b) => (a.volume ?? 0) - (b.volume ?? 0));
+  // 未判定の候補。未所持の既刊は、設定でオンにしたときだけ出す（要件定義書 3.7.4）
+  const shownCand = (c) => c.state === 'new' && (c.category !== 'backlist' || state.showBacklist);
   const candidatesOf = (sid) =>
-    D.candidates.filter((c) => c.seriesId === sid && c.state === 'new').sort((a, b) => b.salesDate.localeCompare(a.salesDate));
+    D.candidates.filter((c) => c.seriesId === sid && shownCand(c)).sort((a, b) => b.salesDate.localeCompare(a.salesDate));
   // 全シリーズの未判定の候補を、発売日の新しい順に並べる（要件定義書 3.7.8）
   const allPending = () =>
-    D.candidates.filter((c) => c.state === 'new' && seriesById(c.seriesId)).sort((a, b) => b.salesDate.localeCompare(a.salesDate));
+    D.candidates.filter((c) => shownCand(c) && seriesById(c.seriesId)).sort((a, b) => b.salesDate.localeCompare(a.salesDate));
+  const dismissedAll = () =>
+    D.candidates.filter((c) => c.state === 'dismissed' && seriesById(c.seriesId)).sort((a, b) => (b.dismissedAt || '').localeCompare(a.dismissedAt || ''));
+  // そのタグを使っている本の冊数
+  const tagUse = (t) => D.books.filter((b) => (t.kind === 'store' ? b.store === t.id : b.tags.includes(t.id))).length;
   const pendingCount = () => allPending().length;
   // そのシリーズの直近の検索で初めて見つかった候補に NEW を付ける（要件定義書 3.7.8）
   const isNewCand = (c) => {
@@ -290,9 +299,6 @@
     $('#sidebar').innerHTML = `<div class="brand">book-tracker<small>モック</small></div>
       <nav class="nav">${item('shelf')}${item('register')}${item('candidates', n ? `<span class="badge">${n}</span>` : '')}${item('settings')}</nav>
       <div class="sidebar-foot">
-        <div class="theme-switch"><span>表示の色</span><div class="seg seg-sm" role="group" aria-label="表示の色">
-          ${[['auto', '自動'], ['light', 'ライト'], ['dark', 'ダーク']].map(([v, l]) => `<button data-action="theme" data-v="${v}" aria-pressed="${state.theme === v}">${l}</button>`).join('')}
-        </div></div>
         <button class="btn btn-sm" data-action="logout">ログアウト</button>
       </div>`;
   }
@@ -316,11 +322,7 @@
       renderCandidates();
       return;
     }
-    state.pager = null;
-    $('#main').innerHTML = `<div class="placeholder">
-        <p><strong>${TITLES[state.screen]}</strong>の画面は、まだモックを作っていません。</p>
-        <button class="btn" data-action="nav" data-screen="shelf">本棚に戻る</button>
-      </div>`;
+    renderSettings();
   }
 
   function navigate(screen) {
@@ -562,6 +564,58 @@
           <button class="btn btn-sm btn-primary k-btn" data-action="cand-add" data-id="${c.id}" title="本棚に追加" aria-label="本棚に追加">${svg(ICON.plus, 16)}<span>本棚に追加</span></button>
         </span>
       </div>`;
+  }
+
+  // ---------- 設定 ----------
+  function renderSettings() {
+    state.pager = null;
+    const tagSec = (kind, name, hint) => {
+      const tags = D.tags.filter((t) => t.kind === kind);
+      return `<h3 class="set-sub">${name}</h3><p class="set-hint">${hint}</p>
+        <div class="set-list">${tags.length ? tags.map((t) => `<div class="set-row">
+            <span class="set-name">${esc(t.name)}</span><span class="set-count">${tagUse(t)}冊</span>
+            <span class="set-btns"><button class="btn btn-sm" data-action="tag-rename" data-id="${t.id}">名前を変更</button><button class="btn btn-sm btn-danger" data-action="tag-delete" data-id="${t.id}">削除</button></span>
+          </div>`).join('') : '<p class="none set-empty">ありません</p>'}</div>
+        <form class="tag-add" data-kind="${kind}"><input class="input" placeholder="新しい${name}" autocomplete="off" aria-label="新しい${name}"><button class="btn" type="submit">${svg(ICON.plus, 16)}追加</button></form>`;
+    };
+    const themes = [['auto', '自動'], ['light', 'ライト'], ['dark', 'ダーク']]
+      .map(([v, l]) => `<button data-action="theme" data-v="${v}" aria-pressed="${state.theme === v}">${l}</button>`).join('');
+    $('#main').innerHTML = `<div class="settings">
+        <section class="set-sec"><h2>新刊検索</h2>
+          <div class="set-row set-row-plain"><div><div class="set-name">未所持の既刊も表示する</div>
+            <p class="set-hint">持っている最大の巻より前で、まだ持っていない巻も新刊候補に出します</p></div>
+            <button class="toggle" data-action="set-backlist" aria-pressed="${state.showBacklist}" aria-label="未所持の既刊も表示する"></button></div>
+        </section>
+        <section class="set-sec"><h2>表示の色</h2>
+          <div class="seg" role="group" aria-label="表示の色">${themes}</div>
+          <p class="set-hint">自動は端末の設定に合わせます。この設定は、この端末のブラウザに保存されます</p>
+        </section>
+        <section class="set-sec"><h2>タグ</h2>
+          ${tagSec('store', '購入場所', '本を購入済みにするときに選びます')}
+          ${tagSec('general', '自由なタグ', '本ごとに自由に付けられます。本棚の絞り込みに使います')}
+        </section>
+        <section class="set-sec"><h2>対象外一覧</h2>
+          <button class="set-row set-link" data-action="open-dismissed"><span class="set-name">対象外にした本</span><span class="set-count">${dismissedAll().length}冊</span>${svg(ICON.chevron, 18)}</button>
+        </section>
+      </div>`;
+  }
+
+  // 対象外一覧：対象外にした日の新しい順。シリーズで絞り込める（要件定義書 3.8）
+  function dismissedHTML(L) {
+    const all = dismissedAll();
+    const sids = [...new Set(all.map((c) => c.seriesId))];
+    const list = L.seriesFilter ? all.filter((c) => c.seriesId === L.seriesFilter) : all;
+    return `<div class="field"><select class="select" data-field="seriesFilter" aria-label="シリーズで絞り込む">
+        <option value="">すべてのシリーズ（${all.length}冊）</option>
+        ${sids.map((id) => `<option value="${id}"${L.seriesFilter === id ? ' selected' : ''}>${esc(seriesById(id).name)}（${all.filter((c) => c.seriesId === id).length}冊）</option>`).join('')}
+      </select></div>
+      ${list.length ? list.map((c) => `<div class="cand">${coverHTML(c, 'sm')}
+          <div>
+            <div class="cand-title">${esc(c.title)}</div>
+            <div class="cand-meta"><span>${esc(seriesById(c.seriesId).name)}</span><span class="label-cat">${c.dismissReason ? LABEL.reason[c.dismissReason] : '理由なし'}</span><span>${fmtDate(c.dismissedAt)} に対象外</span></div>
+          </div>
+          <div class="cand-btns"><button class="btn btn-sm" data-action="undismiss" data-id="${c.id}">元に戻す</button></div>
+        </div>`).join('') : '<p class="none">対象外にした本はありません</p>'}`;
   }
 
   // ---------- 本棚 ----------
@@ -834,6 +888,14 @@
   function layerInner(L, i) {
     const mode = layerMode();
     const backIcon = i > 0 ? ICON.back : ICON.close;
+    if (L.type === 'dismissed') {
+      return `${mode === 'sheet' ? '<div class="sheet-handle" data-drag></div>' : ''}
+        <header class="layer-head"${mode === 'sheet' ? ' data-drag' : ''}>
+          <button class="icon-btn" data-action="close-top" aria-label="閉じる">${svg(backIcon, 22)}</button>
+          <h2>対象外一覧</h2>
+        </header>
+        <div class="layer-body">${dismissedHTML(L)}</div>`;
+    }
     if (L.type === 'reg' || L.type === 'manual') {
       return `${mode === 'sheet' ? '<div class="sheet-handle" data-drag></div>' : ''}
         <header class="layer-head"${mode === 'sheet' ? ' data-drag' : ''}>
@@ -1014,6 +1076,7 @@
   function afterDataChange() {
     state.layers.forEach((L, i) => {
       if (L.type === 'reg' || L.type === 'manual') return; // 入力中のフォームは作り直さない
+      if (L.type === 'dismissed') { refreshLayer(i); return; }
       const exists = L.type === 'series' ? seriesById(L.id) : bookById(L.id);
       if (exists) refreshLayer(i);
     });
@@ -1021,6 +1084,7 @@
     if (state.screen === 'shelf') updateShelfItems(true);
     if (state.screen === 'register') renderRegResults(state.pager ? state.pager.shown : 0);
     if (state.screen === 'candidates') updateCandItems(true);
+    if (state.screen === 'settings') renderSettings();
   }
 
   // ---------- ダイアログ・トースト ----------
@@ -1043,6 +1107,15 @@
     return new Promise((resolve) => {
       openDialog(`<h3>${esc(title)}</h3>${message ? `<p>${message}</p>` : ''}
         <div class="dialog-btns">${buttons.map((b) => `<button class="btn ${b.kind || ''}" data-action="dialog" data-v="${b.value}">${esc(b.label)}</button>`).join('')}</div>`, resolve);
+    });
+  }
+  // 1行の文字を入れてもらう。キャンセルしたら null
+  function askText(title, value) {
+    return new Promise((resolve) => {
+      openDialog(`<h3>${esc(title)}</h3><input class="input" id="dlg-text" value="${esc(value)}" autocomplete="off" style="margin-top:12px">
+        <div class="dialog-btns"><button class="btn" data-action="dialog">キャンセル</button><button class="btn btn-primary" data-action="dialog-text">保存</button></div>`,
+      (v) => resolve(v == null ? null : v));
+      setTimeout(() => { const el = $('#dlg-text'); if (el) el.select(); }, 0);
     });
   }
   function toast(msg) {
@@ -1069,7 +1142,57 @@
       pref.set('mock.theme', state.theme);
       if (state.theme === 'auto') document.documentElement.removeAttribute('data-theme');
       else document.documentElement.dataset.theme = state.theme;
-      renderSidebar();
+      document.querySelectorAll('[data-action="theme"]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === state.theme));
+    },
+
+    // ---------- 設定 ----------
+    'set-backlist'() {
+      state.showBacklist = !state.showBacklist;
+      renderSettings();
+      renderSidebar(); // 新刊候補の件数が変わる
+      toast(state.showBacklist ? '未所持の既刊も新刊候補に出します' : '未所持の既刊は新刊候補に出しません');
+    },
+    async 'tag-rename'(el) {
+      const t = D.tags.find((x) => x.id === el.dataset.id);
+      const v = await askText('タグの名前を変更', t.name);
+      if (v == null) return;
+      const name = v.trim();
+      if (!name) { toast('名前を入れてください'); return; }
+      if (D.tags.some((x) => x.kind === t.kind && x.id !== t.id && x.name === name)) { toast('同じ名前のタグがあります'); return; }
+      t.name = name;
+      afterDataChange();
+      toast('名前を変更しました');
+    },
+    async 'tag-delete'(el) {
+      const t = D.tags.find((x) => x.id === el.dataset.id);
+      const n = tagUse(t);
+      // 使われているタグを削除したら、付いていた本から外す。購入場所なら、その本の購入場所が空になる（要件定義書 3.3）
+      const msg = !n ? 'どの本にも使われていません。'
+        : t.kind === 'store' ? `${n}冊の本の購入場所になっています。削除すると、その本の購入場所が空になります。`
+          : `${n}冊の本に付いています。削除すると、その本から外れます。`;
+      const ans = await ask(`「${t.name}」を削除します`, esc(msg), [
+        { label: '削除する', value: 'ok', kind: 'btn-danger' },
+        { label: 'キャンセル', value: '' },
+      ]);
+      if (ans !== 'ok') return;
+      D.tags = D.tags.filter((x) => x.id !== t.id);
+      D.books.forEach((b) => {
+        b.tags = b.tags.filter((x) => x !== t.id);
+        if (b.store === t.id) b.store = null;
+      });
+      state.filters.tags.delete(t.id);
+      afterDataChange();
+      toast('削除しました');
+    },
+    'dialog-text'() { closeDialog($('#dlg-text').value); },
+    'open-dismissed'() { openFromShelf({ type: 'dismissed', id: 'dismissed', seriesFilter: '' }); },
+    // ［元に戻す］で新刊候補に戻す（要件定義書 3.8）
+    undismiss(el) {
+      const c = D.candidates.find((x) => x.id === el.dataset.id);
+      if (!c) return;
+      Object.assign(c, { state: 'new', dismissReason: null, dismissedAt: null });
+      afterDataChange();
+      toast(c.category === 'backlist' && !state.showBacklist ? '新刊候補に戻しました（未所持の既刊なので、設定がオフの間は表示されません）' : '新刊候補に戻しました');
     },
 
     logout() {
@@ -1295,6 +1418,7 @@
       if (!ans) return;
       c.state = 'dismissed';
       c.dismissReason = ans === 'none' ? null : ans;
+      c.dismissedAt = TODAY;
       afterDataChange();
       toast('対象外にしました（設定の「対象外一覧」で確認できます）');
     },
@@ -1427,6 +1551,11 @@
     if (t.dataset.field && t.type !== 'file') {
       const i = depthOf(t);
       const L = state.layers[i];
+      if (L && L.type === 'dismissed') {
+        L.seriesFilter = t.value;
+        refreshLayer(i);
+        return;
+      }
       if (!L || !L.draft) return;
       L.draft[t.dataset.field] = t.dataset.field === 'seriesId' ? t.value || null : t.value;
       // 本の登録で既存のシリーズを選んだら、そのシリーズの「新刊を追う」「追う判型」を出す
@@ -1455,6 +1584,18 @@
   });
 
   document.addEventListener('submit', (e) => {
+    // 設定：タグを追加する
+    if (e.target.classList.contains('tag-add')) {
+      e.preventDefault();
+      const kind = e.target.dataset.kind;
+      const name = e.target.querySelector('input').value.trim();
+      if (!name) { toast('名前を入れてください'); return; }
+      if (D.tags.some((x) => x.kind === kind && x.name === name)) { toast('同じ名前のタグがあります'); return; }
+      D.tags.push({ id: `t-${Date.now()}`, name, kind });
+      afterDataChange();
+      toast(`「${name}」を追加しました`);
+      return;
+    }
     if (e.target.id !== 'reg-form') return;
     e.preventDefault();
     state.reg.q = $('#reg-q').value;
@@ -1462,6 +1603,7 @@
   });
 
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.id === 'dlg-text') { closeDialog(e.target.value); return; }
     if (e.key !== 'Escape') return;
     if ($('#dialog').classList.contains('open')) closeDialog(null);
     else if ($('#app').classList.contains('drawer-open')) $('#app').classList.remove('drawer-open');

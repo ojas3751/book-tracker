@@ -473,6 +473,55 @@ main { padding: 12px 16px 96px; }
 .cover-pick .cover { width: 56px; flex: none; }
 .cover-img { background-size: cover; background-position: center; }
 
+/* ===== 新刊候補 ===== */
+/* 表紙の左上にはタイトル、右下には巻数があるので、NEW は左下に置く */
+.tag-new-cover { position: absolute; bottom: 8px; left: 8px; margin: 0; }
+/* スマホ：1段目にシリーズ名と巻数、2段目に発売日と分類、右にアイコンのボタン */
+.crow {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-areas:
+    "series series btns"
+    "date cat btns";
+  gap: 2px 10px;
+  align-items: center;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+  min-height: 66px;
+  font-size: 13px;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.crow:hover { background: var(--surface-2); }
+.crow > span { min-width: 0; }
+.k-date { grid-area: date; }
+.k-series { grid-area: series; font-size: 15px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.k-title { display: none; }
+.k-cat { grid-area: cat; }
+.k-btns { grid-area: btns; display: flex; gap: 8px; }
+.k-btn { width: 38px; height: 38px; padding: 0; }
+.k-btn span { display: none; }
+.clist-head { display: none; }
+
+/* リストの幅が十分あるとき（PC）は、項目を列に並べ、ボタンは文字で出す */
+@container (min-width: 760px) {
+  .crow, .clist-head {
+    grid-template-columns: 92px minmax(120px, 1.3fr) minmax(160px, 2.2fr) 96px 200px;
+    grid-template-areas: none;
+    gap: 0 12px;
+  }
+  .crow { min-height: 50px; }
+  .crow > span { grid-area: auto; }
+  .k-series { font-size: 13px; font-weight: 400; color: var(--text-2); }
+  .k-vol { display: none; }
+  .k-title { display: block; font-size: 14px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .k-btns { justify-content: flex-end; }
+  .k-btn { width: auto; height: 30px; padding: 0 10px; }
+  .k-btn svg { display: none; }
+  .k-btn span { display: inline; }
+  .clist-head { display: grid; padding: 8px 14px; background: var(--surface-2); font-size: 12px; font-weight: 600; color: var(--text-2); }
+}
+
 .placeholder { max-width: 520px; margin: 40px auto; padding: 24px; text-align: center; background: var(--surface); border: 1px dashed var(--line); border-radius: var(--radius); color: var(--text-2); }
 
 /* ===== 重ねるページ（シリーズページ・ブックページ） ===== */

@@ -59,6 +59,7 @@
     track: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
     filter: '<path d="M4 5h16l-6 8v5l-4 2v-7z"/>',
     chevron: '<path d="M6 9l6 6 6-6"/>',
+    ban: '<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/>',
   };
   const svg = (paths, size) =>
     `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
@@ -68,6 +69,7 @@
       shelf: pref.get('mock.view.shelf', 'grid'),
       series: pref.get('mock.view.series', 'grid'),
       register: pref.get('mock.view.register', 'list'),
+      candidates: pref.get('mock.view.candidates', 'grid'),
     },
     theme: pref.get('mock.theme', 'auto'), // auto（端末に合わせる）／light／dark
     volOrder: pref.get('mock.vol.order', 'desc'), // シリーズページの巻の並び（発売日の新しい順／古い順）
@@ -87,7 +89,12 @@
   const $ = (sel) => document.querySelector(sel);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const isPC = () => window.matchMedia('(min-width: 900px)').matches;
-  const fmtDate = (iso) => (iso ? iso.replace(/-/g, '/') : '–');
+  const fmtDate = (iso) => (iso ? iso.slice(0, 10).replace(/-/g, '/') : '–');
+  const addMonths = (iso, m) => {
+    const d = new Date(iso + 'T00:00:00');
+    d.setMonth(d.getMonth() + m);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
   const norm = (s) => String(s ?? '').normalize('NFKC').toLowerCase().replace(/\s+/g, '');
   const debounce = (fn, ms) => {
     let t;
@@ -105,7 +112,37 @@
   const booksOf = (sid) => D.books.filter((b) => b.seriesId === sid).sort((a, b) => (a.volume ?? 0) - (b.volume ?? 0));
   const candidatesOf = (sid) =>
     D.candidates.filter((c) => c.seriesId === sid && c.state === 'new').sort((a, b) => b.salesDate.localeCompare(a.salesDate));
-  const pendingCount = () => D.candidates.filter((c) => c.state === 'new' && seriesById(c.seriesId)).length;
+  // 全シリーズの未判定の候補を、発売日の新しい順に並べる（要件定義書 3.7.8）
+  const allPending = () =>
+    D.candidates.filter((c) => c.state === 'new' && seriesById(c.seriesId)).sort((a, b) => b.salesDate.localeCompare(a.salesDate));
+  const pendingCount = () => allPending().length;
+  // そのシリーズの直近の検索で初めて見つかった候補に NEW を付ける（要件定義書 3.7.8）
+  const isNewCand = (c) => {
+    const s = seriesById(c.seriesId);
+    return !!s && c.foundAt === s.lastChecked;
+  };
+
+  // 新刊検索の代わり。モックでは、4つに1つのシリーズで、発売前の次の巻が見つかったことにする。
+  // 発売前の巻をもう知っているシリーズでは、何も見つからない。返す値は見つかった件数
+  let simIsbn = 0;
+  function searchSeries(s) {
+    // 同じ日に何度検索しても NEW が付け替わるように、確認日時は時刻まで持つ
+    s.lastChecked = `${TODAY}T${new Date().toTimeString().slice(0, 8)}`;
+    const books = booksOf(s.id);
+    const known = books.concat(D.candidates.filter((c) => c.seriesId === s.id && c.category !== 'variant'));
+    if (D.series.indexOf(s) % 4 !== 1 || known.some((x) => x.salesDate > TODAY)) return 0;
+    const last = books[books.length - 1];
+    const vol = known.reduce((m, x) => Math.max(m, x.volume ?? 0), 0) + 1;
+    const [y, mm] = addMonths(TODAY, 2).split('-');
+    D.candidates.push({
+      id: `c-sim-${s.id}-${vol}`, title: `${s.name}（${vol}）`, author: s.author,
+      publisher: last ? last.publisher : '', size: last ? last.size : null, color: last ? last.color : s.color,
+      salesDate: `${y}-${mm}-15`, salesDateRaw: `${y}年${mm}月中旬頃`, // 中旬は15日として扱う（要件定義書 3.7.6）
+      isbn: `97849000${String(++simIsbn).padStart(5, '0')}`, seriesId: s.id, volume: vol, source: 'rakuten',
+      category: 'new', state: 'new', foundAt: s.lastChecked,
+    });
+    return 1;
+  }
 
   // シリーズの集計の値は保存せず、その都度計算する（要件定義書 3.5）
   function seriesStats(s) {
@@ -273,6 +310,10 @@
     }
     if (state.screen === 'register') {
       renderRegister();
+      return;
+    }
+    if (state.screen === 'candidates') {
+      renderCandidates();
       return;
     }
     state.pager = null;
@@ -470,6 +511,57 @@
     navigate('shelf');
     openLayer({ type: 'series', id: back.seriesId });
     if (back.bookId && bookById(back.bookId)) openLayer({ type: 'book', id: back.bookId });
+  }
+
+  // ---------- 新刊候補 ----------
+  function renderCandidates() {
+    $('#main').innerHTML = `
+      <div class="shelf-sub"><span id="cand-count"></span><span class="sub-tools">${viewSeg('candidates')}</span></div>
+      <div id="list-box"></div>
+      <div id="list-more"></div>`;
+    updateCandItems(false);
+  }
+
+  // keep が true なら、表示済みの件数を保つ（追加・対象外のあとにスクロール位置を崩さないため）
+  function updateCandItems(keep) {
+    if (state.screen !== 'candidates' || !$('#list-box')) return;
+    const prev = state.pager ? state.pager.shown : 0;
+    const entries = allPending();
+    $('#cand-count').textContent = `未判定 ${entries.length}件`;
+    startPager({
+      key: 'candidates',
+      entries,
+      render: (c) => (state.view.candidates === 'grid' ? candTile(c) : candRow(c)),
+      empty: () => `<div class="empty"><p>未判定の新刊候補はありません</p>
+        <p style="font-size:13px">本棚の［全体一括で新刊を検索］や、シリーズページの［新刊を検索］で探せます</p></div>`,
+      head: '<div class="clist-head"><span>発売日</span><span>シリーズ</span><span>タイトル</span><span>分類</span><span></span></div>',
+    }, keep ? prev : 0);
+  }
+
+  const catLabel = (c) => `<span class="label-cat${c.category === 'variant' ? ' label-variant' : ''}">${LABEL.category[c.category]}</span>`;
+
+  // グリッド：表紙、タイトル、分類（要件定義書 4.4）。押すとシリーズページを開き、そこで本棚に追加・対象外を選ぶ
+  function candTile(c) {
+    return `<button class="tile" data-action="open-cand" data-series="${c.seriesId}">
+        <span class="tile-cover">${coverHTML(c, 'md')}${isNewCand(c) ? '<span class="tag-new tag-new-cover">NEW</span>' : ''}</span>
+        <span class="tile-title">${esc(c.title)}</span>
+        <span class="tile-meta"><span>${catLabel(c)}</span></span>
+      </button>`;
+  }
+
+  // リスト：PCは発売日、シリーズ名、タイトル、分類、ボタン。スマホはシリーズ名と巻数、発売日、分類、アイコンのボタン（要件定義書 4.4）
+  function candRow(c) {
+    const s = seriesById(c.seriesId);
+    return `<div class="crow" data-action="open-cand" data-series="${c.seriesId}">
+        <span class="k-date">${fmtDate(c.salesDate)}</span>
+        <span class="k-series">${esc(s.name)}<span class="k-vol">${c.volume != null ? `　${c.volume}巻` : ''}</span></span>
+        <span class="k-title">${esc(c.title)}</span>
+        <span class="k-cat">${catLabel(c)}${isNewCand(c) ? '<span class="tag-new">NEW</span>' : ''}</span>
+        <span class="k-btns">
+          <button class="btn btn-sm k-btn" data-action="cand-dismiss" data-id="${c.id}" title="対象外" aria-label="対象外">${svg(ICON.ban, 16)}<span>対象外</span></button>
+          <button class="btn btn-sm btn-primary k-btn" data-action="cand-add" data-id="${c.id}" title="本棚に追加" aria-label="本棚に追加">${svg(ICON.plus, 16)}<span>本棚に追加</span></button>
+        </span>
+      </div>`;
   }
 
   // ---------- 本棚 ----------
@@ -795,7 +887,7 @@
         <button class="btn" data-action="add-book" data-series="${s.id}">${svg(ICON.plus, 16)}本を登録</button>
       </div>
       <div class="section-head">${candsHead}</div>
-      ${cands.length && state.candsOpen ? cands.map((c) => candHTML(c, s)).join('') : ''}
+      ${cands.length && state.candsOpen ? cands.map(candHTML).join('') : ''}
       <div class="section-head"><h3>登録している巻<span class="count">${books.length}冊</span></h3><div class="section-tools">${orderSeg}${viewSeg('series', true)}</div></div>
       ${carry ? `<div class="carry" style="margin:0 0 12px"><span>本棚の絞り込みを引き継いでいます（${books.length}/${st.books.length}冊）</span><button class="btn btn-ghost btn-sm" data-action="carry-off">解除</button></div>` : ''}
       ${volumesHTML(books)}`;
@@ -817,13 +909,11 @@
     ).join('')}</div>`;
   }
 
-  function candHTML(c, s) {
-    // そのシリーズの直近の検索で初めて見つかったものに NEW を付ける（要件定義書 3.7.8）
-    const isNew = c.foundAt === s.lastChecked;
+  function candHTML(c) {
     return `<div class="cand">${coverHTML(c, 'sm')}
         <div>
-          <div class="cand-title">${esc(c.title)}${isNew ? '<span class="tag-new">NEW</span>' : ''}</div>
-          <div class="cand-meta"><span>${esc(c.salesDateRaw)}</span><span class="label-cat${c.category === 'variant' ? ' label-variant' : ''}">${LABEL.category[c.category]}</span></div>
+          <div class="cand-title">${esc(c.title)}${isNewCand(c) ? '<span class="tag-new">NEW</span>' : ''}</div>
+          <div class="cand-meta"><span>${esc(c.salesDateRaw)}</span>${catLabel(c)}</div>
         </div>
         <div class="cand-btns">
           <button class="btn btn-sm" data-action="cand-dismiss" data-id="${c.id}">対象外</button>
@@ -930,6 +1020,7 @@
     renderSidebar();
     if (state.screen === 'shelf') updateShelfItems(true);
     if (state.screen === 'register') renderRegResults(state.pager ? state.pager.shown : 0);
+    if (state.screen === 'candidates') updateCandItems(true);
   }
 
   // ---------- ダイアログ・トースト ----------
@@ -993,6 +1084,7 @@
       document.querySelectorAll(`[data-action="view"][data-screen="${screen}"]`).forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === v));
       if (screen === 'shelf') updateShelfItems(false);
       else if (screen === 'register') renderRegResults(0);
+      else if (screen === 'candidates') updateCandItems(false);
       else state.layers.forEach((L, i) => { if (L.type === 'series' && !L.edit) refreshLayer(i); });
     },
 
@@ -1029,14 +1121,20 @@
       ]);
       if (ok !== 'ok') return;
       let done = 0;
+      let found = 0;
       let cancelled = false;
       openDialog(`<h3>新刊を検索しています</h3><p id="bulk-text">0/${targets.length}件</p><div class="progress"><span id="bulk-bar"></span></div>
         <div class="dialog-btns"><button class="btn" data-action="dialog" data-v="cancel">中止</button></div>`, () => { cancelled = true; });
+      // 終わったら（中止した場合も）、新刊候補の画面を開く（要件定義書 3.7.1）
+      const finish = () => {
+        navigate('candidates');
+        toast(cancelled
+          ? `中止しました（${done}/${targets.length}件まで検索）。新しく見つかった候補：${found}件`
+          : `検索が終わりました。新しく見つかった候補：${found}件`);
+      };
       const step = () => {
-        if (cancelled) {
-          toast('中止しました。本来はここで新刊候補の画面を開きます（モックの対象外）');
-          return;
-        }
+        if (cancelled) { finish(); return; }
+        found += searchSeries(targets[done]);
         done++;
         $('#bulk-text').textContent = `${done}/${targets.length}件`;
         $('#bulk-bar').style.width = `${(done / targets.length) * 100}%`;
@@ -1045,7 +1143,7 @@
         } else {
           state.dialogClose = null;
           closeDialog();
-          toast('検索が終わりました。本来はここで新刊候補の画面を開きます（モックの対象外）');
+          finish();
         }
       };
       setTimeout(step, 90);
@@ -1075,7 +1173,20 @@
       refreshLayer(i);
     },
 
-    'search-new'() { toast('新刊を検索しました（モックでは結果は変わりません）'); },
+    'search-new'(el) {
+      const n = searchSeries(seriesById(state.layers[depthOf(el)].id));
+      afterDataChange();
+      toast(n ? `新刊候補が${n}件見つかりました` : '新しい候補は見つかりませんでした');
+    },
+
+    // 新刊候補の画面から、その候補のシリーズページを開く。候補が見えるように、畳んでいたら開く
+    'open-cand'(el) {
+      if (!state.candsOpen) {
+        state.candsOpen = true;
+        pref.set('mock.cands.open', '1');
+      }
+      openFromShelf({ type: 'series', id: el.dataset.series });
+    },
 
     // シリーズページ・ブックページの［＋］：そのシリーズ（と次の巻数）を初期値にして本の登録を開く
     'add-book'(el) {

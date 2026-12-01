@@ -33,7 +33,7 @@
     ['s05', 'チェンソーマン', 'ちぇんそーまん', '藤本タツキ', '集英社', 'comic', 9, 20, 1, 22, 1, '2026-10-03', 3, { media: 'ebook', store: 't2', rating: 7, lastRead: 'tsundoku' }],
     ['s06', 'ONE PIECE', 'わんぴーす', '尾田栄一郎', '集英社', 'comic', 9, 110, 0, 112, 0, '2026-08-04', 4, { rating: 8 }],
     ['s07', '呪術廻戦', 'じゅじゅつかいせん', '芥見下々', '集英社', 'comic', 9, 30, 0, 30, 0, '2025-12-25', 3, { tracking: false, rating: 7, lastRead: 'finished' }],
-    ['s08', '古見さんは、コミュ症です。', 'こみさんはこみゅしょうです', 'オダトモヒト', '小学館', 'comic', 9, 30, 2, 33, 0, '2026-06-18', 3, { media: 'ebook', store: 't3', rating: 6, lastRead: 'tsundoku' }],
+    ['s08', '古見さんは、コミュ症です。', 'こみさんはこみゅしょうです', 'オダトモヒト', '小学館', 'comic', 9, 30, 2, 33, 0, '2026-06-18', 3, { media: 'ebook', store: 't3', rating: 6, lastRead: 'tsundoku', missing: [12, 18] }],
     ['s09', '黄泉のツガイ', 'よみのつがい', '荒川弘', 'スクウェア・エニックス', 'comic', 9, 10, 0, 11, 1, '2026-08-12', 5, { rating: 9 }],
     ['s10', 'ブルーロック', 'ぶるーろっく', '金城宗幸／ノ村優介', '講談社', 'comic', 9, 32, 0, 34, 1, '2026-10-16', 3, { media: 'ebook', store: 't2', rating: 7 }],
     ['s11', 'Dr.STONE', 'どくたーすとーん', '稲垣理一郎／Boichi', '集英社', 'comic', 9, 26, 0, 26, 0, '2022-07-04', 3, { tracking: false, rating: 8, lastRead: 'finished' }],
@@ -42,13 +42,13 @@
     ['s14', '宇宙兄弟', 'うちゅうきょうだい', '小山宙哉', '講談社', 'comic', 9, 44, 0, 45, 0, '2025-11-21', 7, {}],
     ['s15', '天幕のジャードゥーガル', 'てんまくのじゃーどぅーがる', 'トマトスープ', '秋田書店', 'comic', 9, 5, 0, 6, 1, '2026-07-16', 6, { rating: 9, tags: ['g3'] }],
     ['s16', 'ゴールデンカムイ', 'ごーるでんかむい', '野田サトル', '集英社', 'comic', 9, 31, 0, 31, 0, '2022-07-19', 3, { tracking: false, rating: 9, lastRead: 'finished', tags: ['g4'] }],
-    ['s17', 'キングダム', 'きんぐだむ', '原泰久', '集英社', 'comic', 9, 72, 3, 76, 1, '2026-10-17', 3, { rating: 8, lastRead: 'tsundoku' }],
+    ['s17', 'キングダム', 'きんぐだむ', '原泰久', '集英社', 'comic', 9, 72, 3, 76, 1, '2026-10-17', 3, { rating: 8, lastRead: 'tsundoku', missing: [40] }],
     ['s18', 'メダリスト', 'めだりすと', 'つるまいかだ', '講談社', 'comic', 9, 13, 0, 14, 1, '2026-09-22', 4, { media: 'ebook', store: 't4', rating: 10, tags: ['g1', 'g2'] }],
     ['s19', 'ダンダダン', 'だんだだん', '龍幸伸', '集英社', 'comic', 9, 20, 0, 21, 1, '2026-09-04', 3, { media: 'ebook', store: 't2', rating: 8 }],
     ['s20', 'ちいかわ なんか小さくてかわいいやつ', 'ちいかわ', 'ナガノ', '講談社', 'comic', 9, 7, 0, 8, 0, '2026-05-23', 8, { checked: null, rating: 9 }],
     ['s21', 'BLUE GIANT', 'ぶるーじゃいあんと', '石塚真一', '小学館', 'comic', 9, 10, 0, 10, 0, '2017-08-30', 5, { tracking: false, rating: 9, lastRead: 'finished' }],
     ['s22', '違国日記', 'いこくにっき', 'ヤマシタトモコ', '祥伝社', 'comic', 9, 11, 0, 11, 0, '2023-06-08', 7, { tracking: false, rating: 10, lastRead: 'finished', tags: ['g1', 'g3'] }],
-    ['s23', '86―エイティシックス―', 'えいてぃしっくす', '安里アサト', 'KADOKAWA', 'bunko', 2, 13, 0, 14, 1, '2026-08-08', 7, { rating: 9, keyword: '86' }],
+    ['s23', '86―エイティシックス―', 'えいてぃしっくす', '安里アサト', 'KADOKAWA', 'bunko', 2, 13, 0, 14, 1, '2026-08-08', 7, { rating: 9, keyword: '86', missing: [3] }],
     ['s24', 'ようこそ実力至上主義の教室へ', 'ようこそじつりょくしじょうしゅぎのきょうしつへ', '衣笠彰梧', 'KADOKAWA', 'bunko', 2, 11, 1, 13, 1, '2026-09-25', 4, { media: 'ebook', store: 't2', rating: 7, lastRead: 'tsundoku' }],
     ['s25', '魔法科高校の劣等生', 'まほうかこうこうのれっとうせい', '佐島勤', 'KADOKAWA', 'bunko', 2, 32, 0, 32, 0, '2020-09-10', 4, { tracking: false, rating: 6, lastRead: 'finished' }],
     ['s26', '薬屋のひとりごと', 'くすりやのひとりごと', '日向夏', '主婦の友社', 'bunko', 2, 15, 0, 16, 0, '2026-08-29', 6, { rating: 9, tags: ['g2'] }],
@@ -119,7 +119,14 @@
         salesDate: date, salesDateRaw: rawDate(date, isFuture), isbn: isbn(),
         seriesId: id, volume: v, source: 'rakuten',
       };
-      if (v <= purchased) {
+      if (o.missing && o.missing.includes(v)) {
+        // 持っていない既刊。設定の「未所持の既刊も表示する」をオンにしたときだけ新刊候補に出る
+        if (checked) {
+          candidates.push(Object.assign(base, {
+            id: `c-${id}-${v}`, category: 'backlist', state: 'new', foundAt: addMonths(checked, -2),
+          }));
+        }
+      } else if (v <= purchased) {
         const read = v === purchased ? (o.lastRead || 'reading') : 'finished';
         books.push(Object.assign(base, {
           id: `b-${id}-${v}`, purchase: 'purchased', read,
@@ -150,6 +157,25 @@
         category: 'variant', state: 'new', foundAt: checked,
       });
     }
+  });
+
+  // 対象外にした候補（設定の「対象外一覧」で確かめる）
+  // シリーズ, タイトル, 著者, size, 発売日, 分類, 理由, 対象外にした日
+  const dismissedSpecs = [
+    ['s29', 'Re:ゼロから始める異世界生活 第四章 聖域と強欲の魔女（3）', '長月達平／花鶏', 9, '2026-08-21', 'new', 'comicalize', '2026-10-20'],
+    ['s23', '86―エイティシックス― Alter.1', '安里アサト', 2, '2026-06-10', 'new', 'other', '2026-09-12'],
+    ['s01', '葬送のフリーレン（13）特装版', '山田鐘人／アベツカサ', 9, '2024-03-18', 'variant', 'variant', '2026-07-10'],
+    ['s27', '本好きの下剋上 ハンネローレの貴族院五年生（2）', '香月美夜', 1, '2026-02-20', 'new', null, '2026-08-01'],
+    ['s33', '鬼人幻燈抄（4）', '中西モトオ／佐久間結衣', 9, '2026-04-15', 'new', 'comicalize', '2026-05-14'],
+  ];
+  dismissedSpecs.forEach(([sid, title, author, size, date, category, reason, at]) => {
+    const s = series.find((x) => x.id === sid);
+    candidates.push({
+      id: `c-dis-${sid}-${date}`, title, author, publisher: '', size, color: s.color,
+      salesDate: date, salesDateRaw: rawDate(date, false), isbn: isbn(),
+      seriesId: sid, volume: null, source: 'rakuten',
+      category, state: 'dismissed', foundAt: addMonths(at, -1), dismissReason: reason, dismissedAt: at,
+    });
   });
 
   standaloneSpecs.forEach((s, i) => {

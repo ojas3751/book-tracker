@@ -176,7 +176,6 @@ button { font: inherit; color: inherit; }
   text-align: center;
 }
 .sidebar-foot { margin-top: auto; padding: 12px 16px; border-top: 1px solid var(--line); display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
-.theme-switch { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--text-2); }
 
 #drawer-backdrop {
   position: fixed;
@@ -522,7 +521,42 @@ main { padding: 12px 16px 96px; }
   .clist-head { display: grid; padding: 8px 14px; background: var(--surface-2); font-size: 12px; font-weight: 600; color: var(--text-2); }
 }
 
-.placeholder { max-width: 520px; margin: 40px auto; padding: 24px; text-align: center; background: var(--surface); border: 1px dashed var(--line); border-radius: var(--radius); color: var(--text-2); }
+/* ===== 設定 ===== */
+.settings { max-width: 720px; }
+.set-sec { margin-bottom: 32px; }
+.set-sec h2 { font-size: 16px; margin: 0 0 10px; }
+.set-sub { font-size: 14px; margin: 18px 0 0; }
+.set-hint { font-size: 12px; color: var(--text-2); margin: 4px 0 8px; }
+.set-list { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.set-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 14px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  text-align: left;
+  font-size: 14px;
+  color: var(--text);
+}
+.set-list > :first-child { border-top: 0; }
+.set-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set-count { font-size: 12px; color: var(--text-2); white-space: nowrap; }
+.set-btns { display: flex; gap: 6px; }
+.set-empty { margin: 0; padding: 12px 14px; }
+/* 1行だけの設定（オン・オフ、対象外一覧への入口）は、行そのものを枠で囲む */
+.set-row-plain, .set-link { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.set-row-plain > div { flex: 1; min-width: 0; }
+.set-row .toggle { flex: none; }
+.set-row-plain .set-hint { margin-bottom: 0; }
+.set-link { cursor: pointer; }
+.set-link:hover { background: var(--surface-2); }
+.set-link svg { transform: rotate(-90deg); color: var(--text-2); }
+.tag-add { display: flex; gap: 8px; margin-top: 8px; }
+.tag-add .input { flex: 1; max-width: 320px; }
 
 /* ===== 重ねるページ（シリーズページ・ブックページ） ===== */
 .layer {

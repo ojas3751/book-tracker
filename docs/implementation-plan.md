@@ -125,7 +125,7 @@ flowchart LR
 - 技術構成で残した「未確定」を決める（済み。Issue #35。要件定義書 7.3、7.4、7.7、7.8）
   - 手元で Rails を動かす方法：Docker
   - API の形と TypeScript の型の書き方：OpenAPI の定義から型を作る
-  - Rails の部品（gem）の用意：EC2 の上で入れる
+  - Rails の部品（gem）の用意：手元の Docker で EC2 と同じ Linux を用意して組み立てる。版のずれは仕組みで止める
   - 使う版：安定版の中で最新（Ruby 4.0、Rails 8.1、Node.js 26、Next.js 16、MySQL 9.7）
 - 実装用の領域ラベル `frontend` `backend` `db` を作り、CLAUDE.md に書く（済み。Issue #35）
 - プロジェクトの雛形を作り、起動の手順を README に書く。次の順で、Issue を分けて進める

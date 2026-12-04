@@ -32,6 +32,9 @@ Issue と PR には **種類を1つ**、**領域を1つ以上**付ける。
 | `docs/` | 要件定義書などのドキュメント |
 | `mock/` | UI確認用のモック（HTML＋JavaScript、ダミーデータ） |
 | `backend/` | サーバー側（Ruby on Rails、API だけのモード） |
+| `backend/openapi/openapi.yaml` | API の定義。`backend/spec/requests` のテストから作る |
+| `frontend/` | 画面（Next.js）。静的なファイルとして書き出す |
+| `frontend/src/lib/api/` | API を呼ぶクライアントと、API の定義から作った型（`schema.d.ts`） |
 | `compose.yaml` | 手元の開発用の Docker の設定（Rails と MySQL） |
 
 ---
@@ -40,13 +43,27 @@ Issue と PR には **種類を1つ**、**領域を1つ以上**付ける。
 
 - `docker compose up` で Rails と MySQL が起動する。Rails のコマンドは `docker compose exec api bin/rails ...` のようにコンテナの中で動かす
 - Ruby・Rails は Windows に直接入れない
+- 画面は Windows の Node.js で動かす（`frontend/` で `npm run dev`）
 
 | もの | ポート |
 | --- | --- |
 | Rails | 3000 |
+| 画面（`npm run dev`） | 3001 |
 | MySQL | 3306 |
 
-どちらも `127.0.0.1` にだけ開けている。
+Rails と MySQL は `127.0.0.1` にだけ開けている。
+
+---
+
+## API を変えたとき
+
+Next.js の静的な書き出しでは、サーバーで動く機能（rewrites、Server Actions、Route Handlers での動的な処理、既定の画像の最適化など）は使わない（要件定義書 7.3）。
+
+API を足したり形を変えたりしたら、次の順で型を作り直し、定義と型の両方をコミットする。
+
+1. `backend/spec/requests` のテスト（rswag）を書く・直す
+2. `docker compose exec api bin/rails rswag:specs:swaggerize`（`RAILS_ENV=test` を付ける）で `openapi.yaml` を作り直す
+3. `frontend/` で `npm run gen:api` を実行して型を作り直す
 
 ---
 

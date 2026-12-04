@@ -22,7 +22,7 @@
 | 要件定義 | 決定（見直し済み） |
 | モック | 全画面を作成済み（[mock/](mock/README.md)） |
 | 技術構成 | 決定（下の「技術構成」） |
-| 実装 | 開発の準備中（Rails と MySQL の雛形まで） |
+| 実装 | 開発の準備中（Rails・MySQL・Next.js の雛形まで） |
 
 ## 技術構成
 
@@ -37,7 +37,9 @@
 
 ## 手元での起動
 
-必要なもの：Docker（Docker Desktop など）。Ruby と MySQL を PC に直接入れる必要はありません。
+必要なもの：Docker（Docker Desktop など）と Node.js 26。Ruby と MySQL を PC に直接入れる必要はありません。
+
+### Rails と MySQL
 
 ```powershell
 # 初回はイメージの取得と gem のインストールがあるため数分かかります
@@ -53,6 +55,18 @@ docker compose exec api bin/rails db:prepare
 # 止める
 docker compose down
 ```
+
+### 画面（Next.js）
+
+```powershell
+cd frontend
+npm install   # 初回だけ
+npm run dev
+```
+
+`http://127.0.0.1:3001` を開いて「Rails と DB につながっています」と出れば、画面から Rails と DB まで通っています。
+
+静的なファイルとして書き出すときは `npm run build` です（`frontend/out/` にできます）。
 
 DB の中身は Docker のボリュームに残るため、止めても消えません。
 

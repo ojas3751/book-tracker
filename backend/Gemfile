@@ -21,8 +21,10 @@ gem "tzinfo-data", platforms: %i[ windows jruby ]
 # Reduces boot times through caching; required in config/boot.rb
 gem "bootsnap", require: false
 
-# Use Rack CORS for handling Cross-Origin Resource Sharing (CORS), making cross-origin Ajax possible
-# gem "rack-cors"
+group :development do
+  # 手元の開発でだけ、画面（3001）から Rails（3000）を呼べるようにする（config/initializers/cors.rb）
+  gem "rack-cors"
+end
 
 group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem
@@ -36,4 +38,10 @@ group :development, :test do
 
   # Omakase Ruby styling [https://github.com/rails/rubocop-rails-omakase/]
   gem "rubocop-rails-omakase", require: false
+
+  # テスト（要件定義書 7.7）
+  gem "rspec-rails"
+
+  # テストから API の定義（OpenAPI）を作る。画面の TypeScript の型はこの定義から作る（要件定義書 7.3）
+  gem "rswag-specs"
 end

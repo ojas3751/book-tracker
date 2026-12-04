@@ -1,6 +1,6 @@
 # 読書管理アプリ 要件定義書
 
-- 版：1.3
+- 版：1.4
 - 最終更新：2026-12-04
 - ステータス：技術構成まで決定（7章）
 
@@ -638,7 +638,7 @@ Node.js と Docker は EC2 に入れない。画面は手元でビルドした�
 | テスト（Rails） | RSpec。コードの書き方の検査に RuboCop | RSpec は、日本の Rails の開発で広く使われている。RuboCop は Rails の新しいプロジェクトに標準で入る |
 | テスト（画面） | Vitest。コードの書き方の検査に ESLint | Vitest は TaskManagement と同じで、使い方が分かっている |
 | 動作の確認 | マイルストーンごとに、PC（Chrome、Edge）とスマホ（Pixel 9）で手で確かめる（6.4） | 画面の動き（重ねて開くページ、ボトムシートなど）は、自動のテストより実機で見た方が確かなため |
-| CI | GitHub Actions。プルリクエストごとに、画面と Rails のそれぞれで検査・テスト・ビルドを走らせる | TaskManagement と同じ |
+| CI | GitHub Actions。プルリクエストと main への push のたびに、画面と Rails のそれぞれで検査・テスト・ビルドを走らせる（`.github/workflows/ci.yml`）。画面は ESLint・型のチェック・Vitest・静的な書き出し。Rails は RSpec（MySQL を CI の中で起動）・RuboCop・安全性の検査（Brakeman、bundler-audit）。API の定義と型の作り直し忘れも、作り直して差がないかで確かめる（7.3） | TaskManagement と同じ。安全性の検査は Rails の新しいプロジェクトに標準で入るもので、公開リポジトリなので入れておく |
 | 実装用の領域ラベル | `frontend` `backend` `db`（`infra` は既にある） | TaskManagement と同じ分け方 |
 
 ### 7.8 使う版

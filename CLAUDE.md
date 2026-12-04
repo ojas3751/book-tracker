@@ -55,6 +55,17 @@ Rails と MySQL は `127.0.0.1` にだけ開けている。
 
 ---
 
+## 検査とテスト
+
+CI（`.github/workflows/ci.yml`）と同じものを手元で動かすときのコマンド。
+
+| 対象 | コマンド |
+| --- | --- |
+| Rails | `docker compose exec api bin/ci`（RuboCop、安全性の検査、RSpec） |
+| 画面 | `frontend/` で `npm run lint`、`npm run typecheck`、`npm test`、`npm run build` |
+
+---
+
 ## API を変えたとき
 
 Next.js の静的な書き出しでは、サーバーで動く機能（rewrites、Server Actions、Route Handlers での動的な処理、既定の画像の最適化など）は使わない（要件定義書 7.3）。

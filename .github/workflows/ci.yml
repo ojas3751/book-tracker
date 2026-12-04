@@ -1,0 +1,101 @@
+# PR と main への push のたびに、画面と Rails のそれぞれで検査・テスト・ビルドを走らせる（要件定義書 7.7）。
+# 手元で動かし忘れても、PR の画面に結果が出る。
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# 同じブランチへ続けて push したとき、古い実行を打ち切る。結果が要るのは最新のコミットだけなので
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          # Node の版は .node-version の1か所にだけ書く
+          node-version-file: frontend/.node-version
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # package-lock.json のとおりに入れ、手元と違う版が入らないようにする
+      - run: npm ci
+
+      - run: npm run lint
+
+      # next dev は型を見ないので、型の間違いはここかビルドで見つける
+      - run: npm run typecheck
+
+      - run: npm test
+
+      # 静的な書き出し。サーバーで動く機能を使っていたらここで落ちる
+      - run: npm run build
+
+      # Rails の API の定義（openapi.yaml）から作り直した型が、コミットされた型と同じかを確かめる。
+      # 違えば、npm run gen:api の実行忘れ
+      - name: API の型が最新か
+        run: |
+          npm run gen:api
+          git diff --exit-code -- src/lib/api/schema.d.ts
+
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      mysql:
+        # 手元（compose.yaml）と同じ版にする
+        image: mysql:9.7
+        env:
+          MYSQL_ROOT_PASSWORD: ci-only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci-only"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      RAILS_ENV: test
+      DB_HOST: 127.0.0.1
+      # CI の中だけで使い捨てる DB のパスワード。秘密情報ではない
+      DB_PASSWORD: ci-only
+    steps:
+      - uses: actions/checkout@v7
+
+      # Ruby の版は backend/.ruby-version から読む
+      - uses: ruby/setup-ruby@v1
+        with:
+          working-directory: backend
+          bundler-cache: true
+
+      - run: bin/rails db:prepare
+
+      - run: bundle exec rspec
+
+      - run: bin/rubocop
+
+      # 安全性の検査。Brakeman はコードの危ない書き方、bundler-audit は既知の脆弱性がある gem を見つける
+      - run: bin/brakeman --quiet --no-pager --exit-on-warn --exit-on-error
+      - run: bin/bundler-audit
+
+      # テストから作り直した API の定義が、コミットされた定義と同じかを確かめる。
+      # 違えば、rswag:specs:swaggerize の実行忘れ
+      - name: API の定義が最新か
+        run: |
+          bin/rails rswag:specs:swaggerize
+          git diff --exit-code -- openapi/

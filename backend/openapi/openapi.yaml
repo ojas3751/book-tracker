@@ -1,0 +1,48 @@
+---
+openapi: 3.0.1
+info:
+  title: book-tracker API
+  version: v1
+paths:
+  "/api/health":
+    get:
+      summary: Rails と DB につながっているかを返す
+      tags:
+      - health
+      responses:
+        '200':
+          description: つながっている
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum:
+                    - ok
+                  database:
+                    type: string
+                    enum:
+                    - ok
+                required:
+                - status
+                - database
+        '503':
+          description: DB につながらない
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum:
+                    - error
+                  database:
+                    type: string
+                    enum:
+                    - unavailable
+                required:
+                - status
+                - database

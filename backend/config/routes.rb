@@ -5,6 +5,8 @@ Rails.application.routes.draw do
   # Can be used by load balancers and uptime monitors to verify that the app is live.
   get "up" => "rails/health#show", as: :rails_health_check
 
-  # Defines the root path route ("/")
-  # root "posts#index"
+  # 画面から呼ぶ API は /api/ の下に置く。本番では nginx が /api/ を Rails に中継する（要件定義書 7.3）
+  namespace :api do
+    get "health" => "health#show"
+  end
 end

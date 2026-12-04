@@ -1,0 +1,15 @@
+# 秘密情報。秘密情報は環境変数で渡すため（要件定義書 7.4）、Rails の credentials は使わない
+/config/master.key
+/config/credentials.yml.enc
+/config/credentials/
+
+# 手元で動かしたときにできるファイル
+/log/*
+!/log/.keep
+/tmp/*
+!/tmp/.keep
+/tmp/pids/*
+!/tmp/pids/.keep
+/storage/*
+!/storage/.keep
+/.bundle

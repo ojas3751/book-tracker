@@ -1,0 +1,11 @@
+# 手元で Rails を動かすためのもの。EC2 には Docker を入れない（要件定義書 7.4、7.7）。
+# Ruby の版の正本は .ruby-version。ここの既定値とずれると、Gemfile の `ruby file:` で bundler が止まる。
+ARG RUBY_VERSION=4.0.10
+FROM ruby:${RUBY_VERSION}
+
+WORKDIR /app
+
+# gem は compose.yaml の名前付きボリュームに入れ、起動のたびに入れ直さないようにする
+ENV BUNDLE_PATH=/usr/local/bundle
+
+EXPOSE 3000

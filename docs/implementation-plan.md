@@ -1,6 +1,6 @@
 # 実装計画
 
-- 版：0.4（ドラフト）
+- 版：0.5（ドラフト）
 - 最終更新：2026-12-04
 
 要件定義から本実装、動かして調整するところまでの進め方をまとめる。何を作るか（仕様）の正本は [要件定義書](requirements.md) で、この資料では**どの順で、何を決めて、何を作るか**を扱う。
@@ -129,9 +129,9 @@ flowchart LR
   - 使う版：安定版の中で最新（Ruby 4.0、Rails 8.1、Node.js 26、Next.js 16、MySQL 9.7）
 - 実装用の領域ラベル `frontend` `backend` `db` を作り、CLAUDE.md に書く（済み。Issue #35）
 - プロジェクトの雛形を作り、起動の手順を README に書く。次の順で、Issue を分けて進める
-  1. Rails と MySQL（Docker で動かす。MySQL 9.7 が使えるかもここで確かめる）
+  1. Rails と MySQL（Docker で動かす。MySQL 9.7 が使えるかもここで確かめる）（済み。Issue #37。MySQL につなぐ部品は `trilogy`。RDS で 9.7 が使えるかは M1 で確かめる）
   2. Next.js（Rails の API を1つ呼んで画面に出し、静的に書き出せることを確かめる。OpenAPI から型を作る流れもここで通す）
-- CLAUDE.md にディレクトリの構成や起動ポートなど、このリポジトリ固有のことを足す
+- CLAUDE.md にディレクトリの構成や起動ポートなど、このリポジトリ固有のことを足す（Rails と MySQL の分は済み。Next.js の分は雛形その2で足す）
 - CI（GitHub Actions）を用意する
 - AWS の予算の金額を、TaskManagement と2つ動かす前提で見直す
 - `mock/` は本実装を始めたあとも残す

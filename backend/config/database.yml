@@ -1,0 +1,24 @@
+# MySQL につなぐ部品は trilogy（要件定義書 7.4）。
+# 接続先とパスワードは環境変数で渡す。手元では compose.yaml が渡す。
+default: &default
+  adapter: trilogy
+  encoding: utf8mb4
+  collation: utf8mb4_0900_ai_ci
+  max_connections: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
+  host: <%= ENV.fetch("DB_HOST") { "127.0.0.1" } %>
+  port: <%= ENV.fetch("DB_PORT") { 3306 } %>
+  username: <%= ENV.fetch("DB_USERNAME") { "root" } %>
+  password: <%= ENV["DB_PASSWORD"] %>
+
+development:
+  <<: *default
+  database: book_tracker_development
+
+# テストを動かすたびに中身を消して作り直す。development と同じ名前にしない
+test:
+  <<: *default
+  database: book_tracker_test
+
+production:
+  <<: *default
+  database: <%= ENV.fetch("DB_NAME") { "book_tracker" } %>

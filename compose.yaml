@@ -1,0 +1,41 @@
+# 手元の開発用。Rails と MySQL を Docker で動かす（要件定義書 7.7）。
+# 起動：docker compose up
+#
+# DB のパスワードは手元だけで使う値。ポートは 127.0.0.1 にだけ開けるため、ほかの機器からはつながらない。
+# 変えたいときは、リポジトリ直下の .env に DB_PASSWORD=... を書く（.env はコミットしない）。
+
+services:
+  db:
+    image: mysql:9.7
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-local-dev-only}
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${DB_PASSWORD:-local-dev-only}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    command: bash -c "bundle install && rm -f tmp/pids/server.pid && bin/rails server -b 0.0.0.0 -p 3000"
+    environment:
+      DB_HOST: db
+      DB_PASSWORD: ${DB_PASSWORD:-local-dev-only}
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./backend:/app
+      - bundle:/usr/local/bundle
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:
+  bundle:

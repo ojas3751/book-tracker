@@ -31,6 +31,22 @@ Issue と PR には **種類を1つ**、**領域を1つ以上**付ける。
 | --- | --- |
 | `docs/` | 要件定義書などのドキュメント |
 | `mock/` | UI確認用のモック（HTML＋JavaScript、ダミーデータ） |
+| `backend/` | サーバー側（Ruby on Rails、API だけのモード） |
+| `compose.yaml` | 手元の開発用の Docker の設定（Rails と MySQL） |
+
+---
+
+## 手元での起動
+
+- `docker compose up` で Rails と MySQL が起動する。Rails のコマンドは `docker compose exec api bin/rails ...` のようにコンテナの中で動かす
+- Ruby・Rails は Windows に直接入れない
+
+| もの | ポート |
+| --- | --- |
+| Rails | 3000 |
+| MySQL | 3306 |
+
+どちらも `127.0.0.1` にだけ開けている。
 
 ---
 

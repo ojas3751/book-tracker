@@ -22,7 +22,7 @@
 | 要件定義 | 決定（見直し済み） |
 | モック | 全画面を作成済み（[mock/](mock/README.md)） |
 | 技術構成 | 決定（下の「技術構成」） |
-| 実装 | 未着手（次は開発の準備） |
+| 実装 | 開発の準備中（Rails と MySQL の雛形まで） |
 
 ## 技術構成
 
@@ -34,6 +34,27 @@
 | インフラ | AWS（EC2＋RDS＋S3。Terraform で作業のたびに作って消す） |
 
 選んだ理由と、比べたが採らなかった案は[要件定義書](docs/requirements.md)の7章に書いています。
+
+## 手元での起動
+
+必要なもの：Docker（Docker Desktop など）。Ruby と MySQL を PC に直接入れる必要はありません。
+
+```powershell
+# 初回はイメージの取得と gem のインストールがあるため数分かかります
+docker compose up -d
+
+# 初回だけ：データベースを作る
+docker compose exec api bin/rails db:prepare
+```
+
+`http://127.0.0.1:3000/up` を開いて、緑の画面が出れば Rails が動いています。
+
+```powershell
+# 止める
+docker compose down
+```
+
+DB の中身は Docker のボリュームに残るため、止めても消えません。
 
 ## ドキュメント
 

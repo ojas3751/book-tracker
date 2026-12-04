@@ -10,15 +10,18 @@ Issue と PR には **種類を1つ**、**領域を1つ以上**付ける。
 
 | 種類 | `feat` `fix` `docs` `chore` `refactor` |
 | --- | --- |
-| **領域** | `requirements` `mock` `infra` |
+| **領域** | `requirements` `mock` `frontend` `backend` `db` `infra` |
 
 | 領域 | 用途 |
 | --- | --- |
 | `requirements` | 要件定義・仕様 |
 | `mock` | UI確認用のモック |
-| `infra` | 開発環境・CI・リポジトリの設定（README、CLAUDE.md など） |
+| `frontend` | 画面（Next.js） |
+| `backend` | サーバー側（Ruby on Rails） |
+| `db` | データベース（MySQL）、テーブルの定義と変更（マイグレーション） |
+| `infra` | 開発環境（Docker）・CI・AWS（Terraform）・リポジトリの設定（README、CLAUDE.md など） |
 
-実装用の領域ラベル（`frontend` `backend` `db` など）は、技術構成が決まってから作る。
+技術構成は [要件定義書](docs/requirements.md) の7章。
 
 ---
 

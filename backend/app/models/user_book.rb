@@ -2,8 +2,8 @@
 class UserBook < ApplicationRecord
   enum :purchase_status, %w[purchased planned skip].index_with(&:itself), prefix: true, validate: true
   enum :read_status, %w[tsundoku reading finished].index_with(&:itself), prefix: true, validate: { allow_nil: true }
-  # 媒体。要件定義書 5章の format は Ruby の format メソッドとぶつかるので medium にした
-  enum :medium, %w[paper ebook].index_with(&:itself), prefix: true, validate: { allow_nil: true }
+  # 媒体。要件定義書 5章の format は Ruby の format メソッドとぶつかるので media_type にした
+  enum :media_type, %w[paper ebook].index_with(&:itself), prefix: true, validate: { allow_nil: true }
 
   belongs_to :user
   belongs_to :book
@@ -19,10 +19,10 @@ class UserBook < ApplicationRecord
 
   # 読書状態・媒体・購入場所は購入済みのときだけ入れ、そのときは必須（3.1、3.2）
   with_options if: :purchase_status_purchased? do
-    validates :read_status, :medium, :store_tag, presence: true
+    validates :read_status, :media_type, :store_tag, presence: true
   end
   with_options unless: :purchase_status_purchased? do
-    validates :read_status, :medium, :store_tag, absence: true
+    validates :read_status, :media_type, :store_tag, absence: true
   end
 
   validate :series_belongs_to_user

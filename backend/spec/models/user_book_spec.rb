@@ -23,14 +23,14 @@ RSpec.describe UserBook do
   end
 
   describe "購入済みのとき（3.1、3.2）" do
-    let(:purchased) { { purchase_status: :purchased, read_status: :tsundoku, medium: :paper, store_tag: store_tag(user) } }
+    let(:purchased) { { purchase_status: :purchased, read_status: :tsundoku, media_type: :paper, store_tag: store_tag(user) } }
 
     it "読書状態・媒体・購入場所がそろえば保存できる" do
       expect(build(**purchased)).to be_valid
     end
 
     it "読書状態・媒体・購入場所のどれかが欠けると保存できない" do
-      %i[read_status medium store_tag].each do |attr|
+      %i[read_status media_type store_tag].each do |attr|
         expect(build(**purchased, attr => nil)).not_to be_valid, "#{attr} がなくても保存できた"
       end
     end
@@ -48,7 +48,7 @@ RSpec.describe UserBook do
   describe "購入済みでないとき（5章）" do
     it "読書状態・媒体・購入場所は入れられない" do
       expect(build(read_status: :tsundoku)).not_to be_valid
-      expect(build(medium: :ebook)).not_to be_valid
+      expect(build(media_type: :ebook)).not_to be_valid
       expect(build(store_tag: store_tag(user))).not_to be_valid
     end
   end

@@ -10,8 +10,9 @@ class CreateTags < ActiveRecord::Migration[8.1]
       t.integer :sort_order, null: false, default: 0
 
       t.timestamps
+
+      # 同じ種類の中では同じ名前を作れない（3.3）
+      t.index [ :user_id, :kind, :name ], unique: true
     end
-    # 同じ種類の中では同じ名前を作れない（3.3）
-    add_index :tags, [ :user_id, :kind, :name ], unique: true
   end
 end

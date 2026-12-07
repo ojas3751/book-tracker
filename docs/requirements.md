@@ -451,7 +451,7 @@ series             : user_id, name, name_kana, search_keyword, author_key,
 user_books         : user_id, book_id, series_id (null可), volume (null可),
                      read_status (tsundoku/reading/finished, null可),
                      purchase_status (purchased/planned/skip),
-                     medium (paper/ebook, null可),
+                     media_type (paper/ebook, null可),
                      store_tag_id (null可),
                      rating (1〜10, null可), memo
                      （user_id と book_id の組み合わせで一意）
@@ -473,8 +473,8 @@ settings           : user_id (一意), show_missing_backlist (bool, 既定 false
 - 本は `id` で見分ける。ISBNのない本（手で入力した本）があるため、ISBNは主キーにしない。ISBNがある本は、ISBNで重複を防ぐ。ISBN はハイフンなしの 10 桁か 13 桁で持つ
 - 新刊候補はAPIから取るので、必ずISBNがある
 - ユーザー別のデータには `user_id` を持たせ、当面は固定のユーザーの ID を入れる。`user_book_tags` は `user_books` を通してユーザーが決まるので、`user_id` を持たない
-- `read_status`、`medium`、`store_tag_id` は購入済みのときだけ値を入れ、購入済みのときは必須（3.1、3.2）
-- 媒体の列は `medium` にした。`format` は Ruby の標準の `format` メソッドと名前がぶつかるため
+- `read_status`、`media_type`、`store_tag_id` は購入済みのときだけ値を入れ、購入済みのときは必須（3.1、3.2）
+- 媒体の列は `media_type` にした。`format` は Ruby の標準の `format` メソッドと名前がぶつかるため
 - 本を登録した日は `user_books` の `created_at` を使う
 - `size` は楽天の判型の番号（1＝単行本、2＝文庫、3＝新書 など）。楽天の応答での形は M2 で確かめる（未確認）
 - `release_candidates` の `volume` は、候補を見つけたときにタイトルから抽出した巻数（3.7.5）。分類（3.7.4）と、候補の表示（「12巻」など）に使う。［本棚に追加］したときは、`user_books` の `volume` に引き継ぐ

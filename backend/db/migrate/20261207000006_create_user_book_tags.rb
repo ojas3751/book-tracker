@@ -7,7 +7,9 @@ class CreateUserBookTags < ActiveRecord::Migration[8.1]
       t.references :tag, null: false, foreign_key: { on_delete: :cascade }
 
       t.timestamps
+
+      # 索引はテーブルの中で作る（戻すときに、外部キーが使っている索引を先に消さないため）
+      t.index [ :user_book_id, :tag_id ], unique: true
     end
-    add_index :user_book_tags, [ :user_book_id, :tag_id ], unique: true
   end
 end

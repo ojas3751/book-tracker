@@ -101,7 +101,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000008) do
     t.integer "volume"
     t.string "read_status"
     t.string "purchase_status", null: false
-    t.string "medium"
+    t.string "media_type"
     t.bigint "store_tag_id"
     t.integer "rating"
     t.text "memo"

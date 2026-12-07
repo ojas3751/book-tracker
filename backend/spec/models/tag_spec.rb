@@ -58,7 +58,7 @@ RSpec.describe Tag do
     it "購入場所のタグなら、その本の購入場所が空になる" do
       tag = store_tag(user)
       user_book = create_user_book(user: user, purchase_status: :purchased, read_status: :tsundoku,
-                                   medium: :paper, store_tag: tag)
+                                   media_type: :paper, store_tag: tag)
 
       tag.destroy!
 

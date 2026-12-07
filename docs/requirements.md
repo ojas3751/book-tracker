@@ -1,7 +1,7 @@
 # 読書管理アプリ 要件定義書
 
-- 版：1.4
-- 最終更新：2026-12-04
+- 版：1.5
+- 最終更新：2026-12-07
 - ステータス：技術構成まで決定（7章）
 
 ---
@@ -429,46 +429,63 @@
 
 ---
 
-## 5. データモデル（案）
+## 5. データモデル
+
+M1 でテーブルを作った（2026-12-07）。どのテーブルも `id`（主キー）と `created_at`・`updated_at` を持つ（下では省く）。
 
 ```
-books              : id (PK), isbn (null可, 一意), title, sub_title, series_name, authors,
+users              : login_id (一意)
+                     （パスワードとログインの記録は M1-3 で足す。7.5）
+
+books              : isbn (null可, 一意), title, sub_title, series_name, authors,
                      title_kana, author_kana, publisher,
                      sales_date_raw, sales_date, size, genre_id,
                      cover_url, item_url,
                      source (rakuten/google/openbd/ndl/manual),
                      owner_user_id (手で入力した本だけ。APIから取った本は null)
 
-series             : id (PK), user_id, name, name_kana, search_keyword, author_key,
-                     preferred_format (any/tankobon/bunko/shinsho/comic),
-                     tracking (bool), last_checked_at
+series             : user_id, name, name_kana, search_keyword, author_key,
+                     preferred_format (any/tankobon/bunko/shinsho/comic, 既定 any),
+                     tracking (bool, 既定 true), last_checked_at
 
-user_books         : user_id, book_id, series_id, volume,
+user_books         : user_id, book_id, series_id (null可), volume (null可),
                      read_status (tsundoku/reading/finished, null可),
                      purchase_status (purchased/planned/skip),
-                     format (paper/ebook, null可),
+                     medium (paper/ebook, null可),
                      store_tag_id (null可),
-                     rating (1〜10, null可), memo, added_at
+                     rating (1〜10, null可), memo
+                     （user_id と book_id の組み合わせで一意）
 
-tags               : id (PK), user_id, name, kind (store/general), sort_order
+tags               : user_id, name, kind (store/general), sort_order
 
-user_book_tags     : user_id, book_id, tag_id
+user_book_tags     : user_book_id, tag_id（組み合わせで一意）
 
 release_candidates : user_id, series_id, book_id, volume (null可), found_at,
                      category (new/backlist/variant),
-                     state (new/added/dismissed),
-                     dismiss_reason, dismissed_at
+                     state (new/added/dismissed, 既定 new),
+                     dismiss_reason (comicalize/other/variant, null可), dismissed_at
+                     （user_id と book_id の組み合わせで一意）
 
-settings           : user_id, show_missing_backlist (bool, 既定 false)
+settings           : user_id (一意), show_missing_backlist (bool, 既定 false)
 ```
 
 - 書誌データ（`books`）はユーザー間で共有、それ以外はユーザー別のデータとして分ける。ただし手で入力した本（`source` が `manual`）は、`owner_user_id` の人だけのデータにする
-- 本は `id` で見分ける。ISBNのない本（手で入力した本）があるため、ISBNは主キーにしない。ISBNがある本は、ISBNで重複を防ぐ
+- 本は `id` で見分ける。ISBNのない本（手で入力した本）があるため、ISBNは主キーにしない。ISBNがある本は、ISBNで重複を防ぐ。ISBN はハイフンなしの 10 桁か 13 桁で持つ
 - 新刊候補はAPIから取るので、必ずISBNがある
-- 全テーブルに `user_id` を持たせ、当面は固定のIDを入れる
-- `read_status`、`format`、`store_tag_id` は購入済みのときだけ値を入れる
+- ユーザー別のデータには `user_id` を持たせ、当面は固定のユーザーの ID を入れる。`user_book_tags` は `user_books` を通してユーザーが決まるので、`user_id` を持たない
+- `read_status`、`medium`、`store_tag_id` は購入済みのときだけ値を入れ、購入済みのときは必須（3.1、3.2）
+- 媒体の列は `medium` にした。`format` は Ruby の標準の `format` メソッドと名前がぶつかるため
+- 本を登録した日は `user_books` の `created_at` を使う
+- `size` は楽天の判型の番号（1＝単行本、2＝文庫、3＝新書 など）。楽天の応答での形は M2 で確かめる（未確認）
 - `release_candidates` の `volume` は、候補を見つけたときにタイトルから抽出した巻数（3.7.5）。分類（3.7.4）と、候補の表示（「12巻」など）に使う。［本棚に追加］したときは、`user_books` の `volume` に引き継ぐ
-- `tags` は `user_id`、`kind`、`name` の組み合わせで一意にする（3.3）
+- `release_candidates` は同じ本を二重に記録しない（3.7.3。状態は問わない）。対象外の理由（`dismiss_reason`）と日（`dismissed_at`）は対象外のときだけ入れる
+- `tags` は `user_id`、`kind`、`name` の組み合わせで一意にする（3.3）。名前の比べ方は、濁点・半濁点の有無は区別し、大文字と小文字・全角と半角・ひらがなとカタカナの違いは同じ名前とみなす（MySQL の照合順序 `utf8mb4_0900_as_ci`）。既定の照合順序では「ハード」と「バード」が同じになるため、この列だけ変えた
+- ユーザーを作ると、設定（`settings`）と購入場所のタグの初期データ（3.3）も作る
+- 消したときの扱い（3.3、3.9）
+  - シリーズを消すと、その本は `series_id` が空になり（シリーズなし）、新刊候補は消える。本も消すかどうかは画面の処理で決める
+  - タグを消すと、`user_book_tags` のつながりは消え、購入場所のタグなら `store_tag_id` が空になる
+  - 本棚の登録や新刊候補が残っている書誌データ（`books`）は消せない
+  - ユーザーを消すと、登録データと手で入力した本をすべて消す（退会。6.2）
 
 ---
 

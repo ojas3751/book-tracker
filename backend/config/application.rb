@@ -40,5 +40,10 @@ module Backend
     # Middleware like session, flash, cookies can be added back manually.
     # Skip views, helpers and assets when generating a new resource.
     config.api_only = true
+
+    # アクセスの記録（どの URL に、どの IP から来たか）は残さない。残すのはエラーだけ（要件定義書 6.2、7.6）。
+    # 「Started GET "/..." for <IP>」を書くミドルウェアを外す（「Processing」「Completed」は
+    # config/initializers/silence_request_logs.rb で止める）。開発とテストでも同じにして、本番で残るものを手元で確かめられるようにする
+    config.middleware.delete Rails::Rack::Logger
   end
 end

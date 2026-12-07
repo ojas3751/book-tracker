@@ -35,6 +35,15 @@ export interface paths {
                         };
                     };
                 };
+                /** @description サーバーの不具合 */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description DB につながらない */
                 503: {
                     headers: {
@@ -62,7 +71,27 @@ export interface paths {
 }
 export type webhooks = Record<string, never>;
 export interface components {
-    schemas: never;
+    schemas: {
+        Error: {
+            error: {
+                /**
+                 * @description エラーコード（種類の記号-番号。app/errors/error_codes.rb）
+                 * @example RQ-02
+                 */
+                code: string;
+                /**
+                 * @description 1回ごとの受付番号（16進数8桁）。画面では先頭に # を付けて出す
+                 * @example 3f9a1c2b
+                 */
+                receipt: string;
+                /**
+                 * @description 短い説明。処理の詳しい中身は入れない
+                 * @example 見つかりませんでした
+                 */
+                message: string;
+            };
+        };
+    };
     responses: never;
     parameters: never;
     requestBodies: never;

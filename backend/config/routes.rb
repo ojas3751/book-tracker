@@ -8,5 +8,8 @@ Rails.application.routes.draw do
   # 画面から呼ぶ API は /api/ の下に置く。本番では nginx が /api/ を Rails に中継する（要件定義書 7.3）
   namespace :api do
     get "health" => "health#show"
+
+    # どの API にも当たらない URL は、ほかのエラーと同じ形の 404 にする。必ず最後に書く
+    match "*path" => "not_found#show", via: :all, format: false
   end
 end

@@ -15,7 +15,27 @@ RSpec.configure do |config|
         title: "book-tracker API",
         version: "v1"
       },
-      paths: {}
+      paths: {},
+      components: {
+        schemas: {
+          # どの API でも、エラーはこの形で返す（app/controllers/concerns/error_handling.rb）
+          Error: {
+            type: :object,
+            properties: {
+              error: {
+                type: :object,
+                properties: {
+                  code: { type: :string, description: "エラーコード（種類の記号-番号。app/errors/error_codes.rb）", example: "RQ-02" },
+                  receipt: { type: :string, description: "1回ごとの受付番号（16進数8桁）。画面では先頭に # を付けて出す", pattern: "^[0-9a-f]{8}$", example: "3f9a1c2b" },
+                  message: { type: :string, description: "短い説明。処理の詳しい中身は入れない", example: "見つかりませんでした" }
+                },
+                required: %w[code receipt message]
+              }
+            },
+            required: %w[error]
+          }
+        }
+      }
     }
   }
 

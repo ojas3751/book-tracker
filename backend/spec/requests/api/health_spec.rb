@@ -34,6 +34,18 @@ RSpec.describe "Health API", type: :request do
 
         run_test!
       end
+
+      response "500", "サーバーの不具合" do
+        schema "$ref" => "#/components/schemas/Error"
+
+        before do
+          allow(ActiveRecord::Base.connection).to receive(:select_value).and_raise(RuntimeError, "boom")
+        end
+
+        run_test! do |response|
+          expect(response.parsed_body.dig("error", "code")).to eq "SV-01"
+        end
+      end
     end
   end
 end

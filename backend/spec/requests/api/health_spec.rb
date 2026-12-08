@@ -19,20 +19,17 @@ RSpec.describe "Health API", type: :request do
         end
       end
 
-      response "503", "DB につながらない" do
-        schema type: :object,
-               properties: {
-                 status: { type: :string, enum: %w[error] },
-                 database: { type: :string, enum: %w[unavailable] }
-               },
-               required: %w[status database]
+      response "503", "DB につながらない（DB-01）" do
+        schema "$ref" => "#/components/schemas/Error"
 
         before do
           allow(ActiveRecord::Base.connection).to receive(:select_value)
             .and_raise(ActiveRecord::ConnectionNotEstablished)
         end
 
-        run_test!
+        run_test! do |response|
+          expect(response.parsed_body.dig("error", "code")).to eq "DB-01"
+        end
       end
 
       response "500", "サーバーの不具合" do

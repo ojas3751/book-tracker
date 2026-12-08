@@ -44,18 +44,13 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description DB につながらない */
+                /** @description DB につながらない（DB-01） */
                 503: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            /** @enum {string} */
-                            status: "error";
-                            /** @enum {string} */
-                            database: "unavailable";
-                        };
+                        "application/json": components["schemas"]["Error"];
                     };
                 };
             };

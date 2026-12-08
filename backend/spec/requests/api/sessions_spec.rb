@@ -62,7 +62,7 @@ RSpec.describe "Session API", type: :request do
         schema "$ref" => "#/components/schemas/Error"
 
         before do
-          10.times { post "/api/session", params: { login_id: "owner", password: "wrong-password-123" }, as: :json }
+          3.times { post "/api/session", params: { login_id: "owner", password: "wrong-password-123" }, as: :json }
         end
 
         run_test! do |response|
@@ -181,6 +181,18 @@ RSpec.describe "Session API", type: :request do
     it "ログインしていなくても 204 を返す" do
       delete "/api/session"
       expect(response).to have_http_status(:no_content)
+    end
+  end
+
+  describe "ログインの試行の制限" do
+    it "10分に3回まで。10分たてば、またログインできる" do
+      user
+      3.times { post "/api/session", params: { login_id: "owner", password: "wrong-password-123" }, as: :json }
+      post "/api/session", params: { login_id: "owner", password: RecordHelpers::TEST_PASSWORD }, as: :json
+      expect(response).to have_http_status(:too_many_requests)
+
+      travel 10.minutes + 1.second
+      sign_in(user)
     end
   end
 

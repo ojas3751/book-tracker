@@ -11,8 +11,8 @@ module Api
     # ログアウトは、ログインが切れていても成功として返す（画面はどちらでもログイン画面に移るため）
     allow_unauthenticated_access only: %i[create destroy]
 
-    # パスワードの総当たりを遅らせる。同じ送り元から3分に10回まで
-    rate_limit to: 10, within: 3.minutes, only: :create, store: LOGIN_ATTEMPTS,
+    # パスワードの総当たりを遅らせる。同じ送り元から10分に3回まで（成功したログインも数える）
+    rate_limit to: 3, within: 10.minutes, only: :create, store: LOGIN_ATTEMPTS,
                with: -> { raise ApiError.new(:too_many_attempts, "rate limited") }
 
     def show

@@ -29,23 +29,11 @@ paths:
                 - status
                 - database
         '503':
-          description: DB につながらない
+          description: DB につながらない（DB-01）
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  status:
-                    type: string
-                    enum:
-                    - error
-                  database:
-                    type: string
-                    enum:
-                    - unavailable
-                required:
-                - status
-                - database
+                "$ref": "#/components/schemas/Error"
         '500':
           description: サーバーの不具合
           content:

@@ -9,6 +9,9 @@ Rails.application.routes.draw do
   namespace :api do
     get "health" => "health#show"
 
+    # ログイン（POST）、ログイン中のユーザー（GET）、ログアウト（DELETE）
+    resource :session, only: %i[show create destroy]
+
     # どの API にも当たらない URL は、ほかのエラーと同じ形の 404 にする。必ず最後に書く
     match "*path" => "not_found#show", via: :all, format: false
   end

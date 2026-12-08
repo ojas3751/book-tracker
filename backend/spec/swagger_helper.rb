@@ -18,6 +18,20 @@ RSpec.configure do |config|
       paths: {},
       components: {
         schemas: {
+          # ログイン中のユーザー（app/controllers/api/sessions_controller.rb）
+          CurrentUser: {
+            type: :object,
+            properties: {
+              user: {
+                type: :object,
+                properties: {
+                  login_id: { type: :string, description: "ログインの ID" }
+                },
+                required: %w[login_id]
+              }
+            },
+            required: %w[user]
+          },
           # どの API でも、エラーはこの形で返す（app/controllers/concerns/error_handling.rb）
           Error: {
             type: :object,

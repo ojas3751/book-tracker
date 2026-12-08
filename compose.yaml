@@ -27,6 +27,9 @@ services:
     environment:
       DB_HOST: db
       DB_PASSWORD: ${DB_PASSWORD:-local-dev-only}
+      # 固定のユーザーの ID とパスワード（bin/rails owner:setup で使う）。既定値は置かない。.env に書く（.env.example を参照）
+      OWNER_LOGIN_ID: ${OWNER_LOGIN_ID:-}
+      OWNER_PASSWORD: ${OWNER_PASSWORD:-}
     ports:
       - "127.0.0.1:3000:3000"
     volumes:

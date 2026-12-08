@@ -3,7 +3,8 @@
 if Rails.env.development?
   Rails.application.config.middleware.insert_before 0, Rack::Cors do
     allow do
-      origins "http://localhost:3001", "http://127.0.0.1:3001"
+      # config/environments/development.rb に書いた画面の送り元
+      origins(*Rails.application.config.x.allowed_origins)
 
       resource "/api/*",
         headers: :any,

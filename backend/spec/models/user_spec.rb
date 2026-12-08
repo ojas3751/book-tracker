@@ -8,7 +8,38 @@ RSpec.describe User do
 
     it "同じログインの ID は作れない" do
       create_user(login_id: "owner")
+      expect(User.new(login_id: "owner", password: RecordHelpers::TEST_PASSWORD)).not_to be_valid
+    end
+
+    it "パスワードがなければ保存できない" do
       expect(User.new(login_id: "owner")).not_to be_valid
+    end
+
+    it "パスワードは12文字以上（7.5）" do
+      expect(User.new(login_id: "owner", password: "a" * 11)).not_to be_valid
+      expect(User.new(login_id: "owner", password: "a" * 12)).to be_valid
+    end
+
+    it "パスワードに使える文字は絞らない（記号、空白、日本語）" do
+      expect(User.new(login_id: "owner", password: "pass word!#%&'\"<>")).to be_valid
+      expect(User.new(login_id: "owner", password: "にほんごのぱすわーどです")).to be_valid
+    end
+
+    it "パスワードは72バイトまで（bcrypt の上限）" do
+      expect(User.new(login_id: "owner", password: "a" * 73)).not_to be_valid
+    end
+
+    it "パスワードを変えずに保存するときは、パスワードを確かめない" do
+      user = User.find(create_user.id)
+      expect(user.update(login_id: "renamed")).to be true
+    end
+  end
+
+  describe "パスワード" do
+    it "元に戻せない形で保存する" do
+      user = create_user
+      expect(user.password_digest).not_to include(RecordHelpers::TEST_PASSWORD)
+      expect(User.authenticate_by(login_id: user.login_id, password: RecordHelpers::TEST_PASSWORD)).to eq user
     end
   end
 
@@ -36,13 +67,14 @@ RSpec.describe User do
       create_user_book(user: user, book: manual)
       candidate_book = create_book
       ReleaseCandidate.create!(user: user, series: series, book: candidate_book, found_at: Time.current, category: :new)
+      user.sessions.create!
 
       user.destroy!
 
       expect(Book.exists?(shared.id)).to be true
       expect(Book.exists?(candidate_book.id)).to be true
       expect(Book.exists?(manual.id)).to be false
-      [ UserBook, UserBookTag, Series, Tag, ReleaseCandidate, Setting ].each do |model|
+      [ UserBook, UserBookTag, Series, Tag, ReleaseCandidate, Setting, Session ].each do |model|
         expect(model.count).to eq(0), "#{model.name} が残っている"
       end
     end

@@ -1,7 +1,22 @@
 require "rails_helper"
 
 RSpec.describe "エラーの応答と記録", type: :request do
+  describe "ログインしていないとき（7.5）" do
+    it "どの API も 401（AU-01）を返す。存在しない URL でも、あるかどうかを教えない" do
+      get "/api/no-such-api"
+      expect(response).to have_http_status(:unauthorized)
+      expect(response.parsed_body.dig("error", "code")).to eq "AU-01"
+    end
+
+    it "ヘルスチェックは、ログインしなくても使える" do
+      get "/api/health"
+      expect(response).to have_http_status(:ok)
+    end
+  end
+
   describe "どの API にも当たらない URL" do
+    before { sign_in(create_user) }
+
     it "決まった形の 404 を返す" do
       get "/api/no-such-api/1.json"
 
@@ -18,6 +33,8 @@ RSpec.describe "エラーの応答と記録", type: :request do
   end
 
   describe "エラーの記録（6.2、7.6）" do
+    before { sign_in(create_user) }
+
     it "受付番号を含む JSON を1行書き、IP アドレスと URL のクエリは書かない" do
       log = capture_rails_log { get "/api/no-such-api?q=secret-search-word" }
 

@@ -52,8 +52,98 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Error"
+  "/api/session":
+    post:
+      summary: ログインする
+      tags:
+      - session
+      description: 成功すると、ログインの状態を持つ Cookie（HttpOnly、SameSite=Lax）を返す。書き込みの API は、送り元（Origin）が画面と同じでないと
+        403（AU-03）
+      parameters: []
+      responses:
+        '201':
+          description: ログインした
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/CurrentUser"
+        '401':
+          description: ID かパスワードが違う（AU-02）
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '400':
+          description: ID かパスワードが無い（RQ-01）
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '403':
+          description: 別のサイトからの送信（AU-03）
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '429':
+          description: 試行が多すぎる（AU-04）
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                login_id:
+                  type: string
+                password:
+                  type: string
+              required:
+              - login_id
+              - password
+    get:
+      summary: ログイン中のユーザーを返す
+      tags:
+      - session
+      responses:
+        '200':
+          description: ログインしている
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/CurrentUser"
+        '401':
+          description: ログインしていない（AU-01）
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+    delete:
+      summary: ログアウトする
+      tags:
+      - session
+      description: ログインが切れていても 204 を返す
+      responses:
+        '204':
+          description: ログアウトした
 components:
   schemas:
+    CurrentUser:
+      type: object
+      properties:
+        user:
+          type: object
+          properties:
+            login_id:
+              type: string
+              description: ログインの ID
+          required:
+          - login_id
+      required:
+      - user
     Error:
       type: object
       properties:

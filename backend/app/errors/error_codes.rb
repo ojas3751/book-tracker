@@ -7,6 +7,11 @@ module ErrorCodes
 
   ALL = {
     unauthorized: Entry.new(code: "AU-01", status: 401, message: "ログインしてください"),
+    # ID とパスワードのどちらが違うかは返さない（ID があるかを探られないようにするため）
+    login_failed: Entry.new(code: "AU-02", status: 401, message: "ID かパスワードが違います"),
+    # 別のサイトからの送信（なりすましの送信。CSRF）を断ったとき
+    bad_origin: Entry.new(code: "AU-03", status: 403, message: "この画面からは操作できません"),
+    too_many_attempts: Entry.new(code: "AU-04", status: 429, message: "ログインの試行が多すぎます。しばらく待ってからもう一度お試しください"),
     bad_request: Entry.new(code: "RQ-01", status: 400, message: "リクエストの形が正しくありません"),
     not_found: Entry.new(code: "RQ-02", status: 404, message: "見つかりませんでした"),
     invalid: Entry.new(code: "RQ-03", status: 422, message: "入力した内容を確かめてください"),

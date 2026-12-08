@@ -44,6 +44,7 @@ Issue と PR には **種類を1つ**、**領域を1つ以上**付ける。
 - `docker compose up` で Rails と MySQL が起動する。Rails のコマンドは `docker compose exec api bin/rails ...` のようにコンテナの中で動かす
 - Ruby・Rails は Windows に直接入れない
 - 画面は Windows の Node.js で動かす（`frontend/` で `npm run dev`）
+- ログインするユーザーは、リポジトリ直下の `.env` に `OWNER_LOGIN_ID` と `OWNER_PASSWORD`（12文字以上）を書き（見本は `.env.example`）、`docker compose up -d` のあと `docker compose exec api bin/rails owner:setup` で作る。初期値はコードに書かない
 
 | もの | ポート |
 | --- | --- |

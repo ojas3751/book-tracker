@@ -45,5 +45,13 @@ module Backend
     # 「Started GET "/..." for <IP>」を書くミドルウェアを外す（「Processing」「Completed」は
     # config/initializers/silence_request_logs.rb で止める）。開発とテストでも同じにして、本番で残るものを手元で確かめられるようにする
     config.middleware.delete Rails::Rack::Logger
+
+    # ログインの状態を Cookie で持つ（要件定義書 7.5）。API だけのモードでは Cookie の仕組みが外れているので戻す。
+    # Rails のセッション（Cookie に中身を入れる仕組み）は使わず、署名付きの Cookie に sessions の id だけを入れる
+    config.middleware.use ActionDispatch::Cookies
+
+    # 書き込みの API を受け付ける送り元（Origin）。画面と API が同じ場所にあるとき（本番）は、届いた先と同じ送り元を常に許す。
+    # 手元の開発では画面（3001）から Rails（3000）を直接呼ぶので、config/environments/development.rb で足す
+    config.x.allowed_origins = []
   end
 end

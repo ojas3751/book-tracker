@@ -1,7 +1,9 @@
 # テストで使うデータを作る補助。必須の項目に決まった値を入れ、テストごとに変えたい項目だけ引数で渡す
 module RecordHelpers
-  def create_user(login_id: "user-#{SecureRandom.hex(4)}")
-    User.create!(login_id: login_id)
+  TEST_PASSWORD = "test-password-123".freeze
+
+  def create_user(login_id: "user-#{SecureRandom.hex(4)}", password: TEST_PASSWORD)
+    User.create!(login_id: login_id, password: password)
   end
 
   def create_book(**attrs)

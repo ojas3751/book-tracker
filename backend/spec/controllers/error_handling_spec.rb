@@ -3,6 +3,9 @@ require "rails_helper"
 # 例外の種類ごとに、どのエラーコードで返すか（app/controllers/concerns/error_handling.rb）
 RSpec.describe ErrorHandling, type: :controller do
   controller(ApplicationController) do
+    # ここでは例外の扱いだけを確かめる。ログインの確認は spec/requests/api/sessions_spec.rb
+    allow_unauthenticated_access
+
     def index
       raise self.class.error_to_raise
     end

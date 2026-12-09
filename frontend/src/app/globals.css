@@ -67,8 +67,15 @@
   /* 上のバーの高さ（モックの --topbar-h） */
   --spacing-topbar: 56px;
 
-  /* 文字はモックと同じく端末の文字を使う（Web フォントは読み込まない） */
-  --font-sans: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+  /* 文字は端末に入っているものを使う（Web フォントは読み込まない）。前にあるものから、入っているものを使う
+     （M1-6、2026-12-10 ユーザーが決定。要件定義書 3.8）
+     - HackGen：ユーザーの好み。入れている端末でだけ効く
+     - Noto Sans JP：ユーザーの指定。Android では名前が Noto Sans CJK JP なので、続けて書く
+     - そのあとは各端末の標準の日本語の文字：ヒラギノ（iPhone・Mac）、游ゴシック（Windows）、端末の標準 */
+  --font-sans:
+    "HackGen", "Noto Sans JP", "Noto Sans CJK JP", "Hiragino Sans", "Yu Gothic UI", system-ui, -apple-system, sans-serif;
+  /* 文字の幅がそろう文字（エラーコードなど）。HackGen はもともと幅がそろう文字なので、こちらでも先に使う */
+  --font-mono: "HackGen Console", "HackGen", ui-monospace, Consolas, "Courier New", monospace;
 }
 
 @layer base {

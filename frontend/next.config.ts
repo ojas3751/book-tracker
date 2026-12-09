@@ -5,6 +5,9 @@ import type { NextConfig } from "next";
 // 使うと `next dev` の時点でエラーになるので、うっかり使っても気づける。
 const nextConfig: NextConfig = {
   output: "export",
+  // 手元の開発では画面を 127.0.0.1:3001 で開く（Rails の 127.0.0.1:3000 と同じサイトにして、ログインの Cookie を届かせるため）。
+  // 開発サーバーは localhost 以外から開かれると画面を動かすファイルを渡さないので、127.0.0.1 を許す。開発のときだけ効く
+  allowedDevOrigins: ["127.0.0.1"],
   images: {
     // 既定の画像の最適化はサーバーが要るため切る。表紙の画像は S3 の期限付き URL で出す（要件定義書 7.4）
     unoptimized: true,

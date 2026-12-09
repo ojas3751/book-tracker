@@ -10,6 +10,8 @@ const VARIANTS = {
 } as const;
 
 const SIZES = {
+  // ログイン画面のように、1つだけ大きく置くボタン（モックの .login-card .btn）
+  lg: "h-[42px] px-3.5 text-sm",
   md: "h-[38px] px-3.5 text-sm",
   sm: "h-[30px] px-2.5 text-[13px]",
 } as const;
@@ -23,7 +25,7 @@ export function Button({ variant = "default", size = "md", type = "button", clas
   return (
     <button
       type={type}
-      className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border whitespace-nowrap ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
+      className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border whitespace-nowrap disabled:cursor-default disabled:opacity-60 ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
       {...props}
     />
   );

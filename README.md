@@ -64,7 +64,9 @@ npm install   # 初回だけ
 npm run dev
 ```
 
-`http://127.0.0.1:3001` を開いて「Rails と DB につながっています」と出れば、画面から Rails と DB まで通っています。
+`http://127.0.0.1:3001` を開いてログインし、「Rails と DB につながっています」と出れば、画面から Rails と DB まで通っています。
+
+`npm run dev` は `http://localhost:3001` と表示しますが、`localhost` では開かないでください。ブラウザは `localhost` と `127.0.0.1`（Rails）を別のサイトとして扱うため、ログインの Cookie が届かず、ログインしてもすぐログイン画面に戻ります。
 
 静的なファイルとして書き出すときは `npm run build` です（`frontend/out/` にできます）。
 

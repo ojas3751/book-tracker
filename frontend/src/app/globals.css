@@ -42,8 +42,17 @@
   /* ダイアログやボトムシートの後ろを暗くする色 */
   --color-backdrop: rgb(0 0 0 / 0.4);
 
+  /* サイドメニューの後ろを暗くする色（モックの #drawer-backdrop） */
+  --color-drawer-backdrop: rgb(0 0 0 / 0.35);
+
   --shadow-overlay: 0 8px 30px light-dark(rgb(0 0 0 / 0.14), rgb(0 0 0 / 0.5));
   --radius-card: 10px;
+
+  /* PC とスマホの境目（モックの min-width: 900px）。pc: で PC、max-pc: でスマホの見た目を書く */
+  --breakpoint-pc: 900px;
+  /* サイドメニューの幅と、上のバーの高さ（モックの --sidebar-w、--topbar-h） */
+  --spacing-sidebar: 232px;
+  --spacing-topbar: 56px;
 
   /* 文字はモックと同じく端末の文字を使う（Web フォントは読み込まない） */
   --font-sans: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;

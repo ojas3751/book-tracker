@@ -5,7 +5,8 @@ import { APPLY_THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "book-tracker",
+  // 各画面で title を決めると「本棚 - book-tracker」の形になる（モックと同じ）
+  title: { default: "book-tracker", template: "%s - book-tracker" },
   description: "シリーズ単位で新刊を追える読書管理アプリ",
 };
 

@@ -80,6 +80,6 @@ describe("ログイン画面", () => {
   test("既にログインしていれば、ログイン画面を飛ばして戻り先へ移る", async () => {
     getMock.mockResolvedValue(loggedIn);
     render(<LoginPage />);
-    await vi.waitFor(() => expect(replaceMock).toHaveBeenCalledWith("/"));
+    await vi.waitFor(() => expect(replaceMock).toHaveBeenCalledWith("/shelf"));
   });
 });

@@ -57,10 +57,13 @@
   --shadow-overlay: 0 8px 30px light-dark(rgb(0 0 0 / 0.14), rgb(0 0 0 / 0.5));
   --radius-card: 10px;
 
-  /* PC とスマホの境目（モックの min-width: 900px）。pc: で PC、max-pc: でスマホの見た目を書く */
-  --breakpoint-pc: 900px;
-  /* サイドメニューの幅と、上のバーの高さ（モックの --sidebar-w、--topbar-h） */
-  --spacing-sidebar: 232px;
+  /* PC とスマホの境目。幅 834px（iPad Pro 11 インチの縦）以上を PC、833px 以下をスマホの見た目にする
+     （M1-6、2026-12-10 ユーザーが決定。モックは 900px）。pc: で PC、max-pc: でスマホの見た目を書く */
+  --breakpoint-pc: 834px;
+  /* サイドメニューの幅：全角7文字（15px × 7）＋項目の余白（内側 14px と外側 8px を左右に）＋区切りの線 1px
+     （M1-6、2026-12-10 ユーザーが決定。モックは 232px。境目を狭めたので、一覧の幅を残すために狭くした） */
+  --spacing-sidebar: 150px;
+  /* 上のバーの高さ（モックの --topbar-h） */
   --spacing-topbar: 56px;
 
   /* 文字はモックと同じく端末の文字を使う（Web フォントは読み込まない） */

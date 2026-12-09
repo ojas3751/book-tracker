@@ -31,13 +31,11 @@
   --color-fg-2: light-dark(#5f5b55, #b4afa7);
   --color-fg-3: light-dark(#8a857d, #8a857d);
   --color-line: light-dark(#e3e0d9, #363431);
-  /* 選んでいる印・主なボタン・キーボード操作の枠の色。ユーザーの好みで、モックの青から黄色系を試している（M1-6、2026-12-10。採用するかは未確定）。
-     モックの青：accent light-dark(#2f5d8a, #8ab4e0)、accent-weak light-dark(#e6eef6, #233241)、on-accent light-dark(#ffffff, #0f1c29)
-     黄色は明るく、ライトの地の上で文字に使うと読めないので、ライトは濃い山吹色の文字＋薄い黄色の地にした。
-     コントラスト比（計算値）：ライト accent／accent-weak 5.6、on-accent／accent 6.9、accent／page 6.3。
-     ダーク accent／accent-weak 7.5、on-accent／accent 10.3、accent／page 10.9 */
-  --color-accent: light-dark(#7a5200, #f0c24b);
-  --color-accent-weak: light-dark(#fbe7a1, #3d3216);
+  /* 選んでいる印・主なボタン・キーボード操作の枠の色。ライトはモックと同じ青。
+     ダークはユーザーの好みで、モックの青（#8ab4e0、#233241、#0f1c29）から黄色系に変えた（M1-6、2026-12-10。要件定義書 3.8）。
+     ダークのコントラスト比（計算値）：accent／accent-weak 7.5、on-accent／accent 10.3、accent／page 10.9 */
+  --color-accent: light-dark(#2f5d8a, #f0c24b);
+  --color-accent-weak: light-dark(#e6eef6, #3d3216);
   --color-on-accent: light-dark(#ffffff, #1f1a0a);
   --color-danger: light-dark(#b3392f, #e57366);
   --color-warn: light-dark(#a35f00, #e3a548);

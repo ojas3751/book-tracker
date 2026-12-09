@@ -41,7 +41,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         }`}
       />
       <div className="pc:ml-sidebar">
-        <header className="sticky top-0 z-20 flex h-topbar items-center gap-2 border-b border-line bg-[color-mix(in_srgb,var(--color-base)_92%,transparent)] px-2 backdrop-blur-sm pc:pl-4">
+        <header className="sticky top-0 z-20 flex h-topbar items-center gap-2 border-b border-line bg-[color-mix(in_srgb,var(--color-page)_92%,transparent)] px-2 backdrop-blur-sm pc:pl-4">
           <button
             type="button"
             aria-label="メニューを開く"

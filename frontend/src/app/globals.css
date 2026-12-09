@@ -20,8 +20,10 @@
 @theme {
   --color-*: initial;
 
-  /* 画面の地、カードやパネル、一段沈んだ面（モックの --bg、--surface、--surface-2） */
-  --color-base: light-dark(#f6f5f2, #161514);
+  /* 画面の地、カードやパネル、一段沈んだ面（モックの --bg、--surface、--surface-2）。
+     色の名前は、Tailwind の文字の大きさ（text-xs、text-sm、text-base、text-lg など）と同じにしない。
+     同じだと text-base が「文字の色を地の色にする」に変わり、文字が見えなくなる（M1-6 で起きた） */
+  --color-page: light-dark(#f6f5f2, #161514);
   --color-surface: light-dark(#ffffff, #201f1d);
   --color-surface-2: light-dark(#f0eee9, #2b2926);
   /* 文字：本文、補足、さらに薄いもの（モックの --text、--text-2、--text-3） */
@@ -60,7 +62,7 @@
 
 @layer base {
   body {
-    background-color: var(--color-base);
+    background-color: var(--color-page);
     color: var(--color-fg);
     font-size: 15px;
     line-height: 1.5;

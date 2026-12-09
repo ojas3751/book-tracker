@@ -34,13 +34,31 @@ export function applyTheme(theme: Theme): void {
   else document.documentElement.dataset.theme = theme;
 }
 
-/** 表示の色を変えて保存する（切り替えの部品は M1-6 の設定の画面に置く）。保存できなくても、開いている間は変わる */
+// 保存できないブラウザでも、開いている間は選んだ色を覚えておく
+let unsaved: Theme | null = null;
+const listeners = new Set<() => void>();
+
+/** 表示の色が変わったら呼ぶ関数を登録する（useSyncExternalStore 用）。戻り値で登録を外す */
+export function subscribeTheme(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** 選んでいる表示の色（保存できなかったときは、開いている間に選んだもの） */
+export function currentTheme(): Theme {
+  return unsaved ?? getTheme();
+}
+
+/** 表示の色を変えて保存する（設定の画面から呼ぶ）。保存できなくても、開いている間は変わる */
 export function setTheme(theme: Theme): void {
   applyTheme(theme);
+  unsaved = null;
   try {
     if (theme === "auto") localStorage.removeItem(THEME_STORAGE_KEY);
     else localStorage.setItem(THEME_STORAGE_KEY, theme);
   } catch {
     // 保存できない設定のブラウザ。次に開いたときは自動に戻る
+    unsaved = theme;
   }
+  listeners.forEach((listener) => listener());
 }

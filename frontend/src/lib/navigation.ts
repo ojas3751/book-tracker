@@ -1,6 +1,7 @@
 // 画面の移り先
 export const LOGIN_PATH = "/login";
-export const HOME_PATH = "/";
+/** ホーム（本棚。要件定義書 4.1）。「/」を開いたときもここに移る */
+export const HOME_PATH = "/shelf";
 
 /** ログインのあとに戻る画面を、ログイン画面の URL に付けるときの名前（/login?next=/shelf%3Fseries%3D12） */
 export const NEXT_PARAM = "next";
@@ -16,8 +17,18 @@ export function isOnLoginPage(): boolean {
  */
 export function redirectToLogin(): void {
   const here = window.location.pathname + window.location.search;
-  const url = here === HOME_PATH ? LOGIN_PATH : `${LOGIN_PATH}?${new URLSearchParams({ [NEXT_PARAM]: here })}`;
+  const atHome = here === "/" || here === HOME_PATH;
+  const url = atHome ? LOGIN_PATH : `${LOGIN_PATH}?${new URLSearchParams({ [NEXT_PARAM]: here })}`;
   window.location.assign(url); // 上のとおり、わざと読み込み直す
+}
+
+/**
+ * ログアウトのあと、ログイン画面に移る。戻り先は付けない（次にログインしたらホームから始める）。
+ * ログアウトした人の画面の状態を残さないよう、ページごと読み込み直す
+ */
+export function leaveToLogin(): void {
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- 上のとおり、わざと読み込み直す
+  window.location.assign(LOGIN_PATH);
 }
 
 /**

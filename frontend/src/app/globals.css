@@ -20,20 +20,30 @@
 @theme {
   --color-*: initial;
 
-  /* 画面の地、カードやパネル、一段沈んだ面（モックの --bg、--surface、--surface-2） */
-  --color-base: light-dark(#f6f5f2, #161514);
-  --color-surface: light-dark(#ffffff, #201f1d);
-  --color-surface-2: light-dark(#f0eee9, #2b2926);
+  /* 画面の地、カードやパネル、一段沈んだ面（モックの --bg、--surface、--surface-2）。
+     色の名前は、Tailwind の文字の大きさ（text-xs、text-sm、text-base、text-lg など）と同じにしない。
+     同じだと text-base が「文字の色を地の色にする」に変わり、文字が見えなくなる（M1-6 で起きた）。
+     ライトは、ユーザーから「まぶしい」と言われ、モックより二段落とした色にした（M1-6、2026-12-10 決定。要件定義書 3.8）。
+     モックのライト：page #f6f5f2、surface #ffffff、surface-2 #f0eee9、line #e3e0d9、fg-2 #5f5b55、fg-3 #8a857d、
+     accent #2f5d8a、accent-weak #e6eef6、danger #b3392f、warn #a35f00。
+     地を落とすと薄い文字が読みにくくなるので、fg-2・fg-3・accent・danger・warn も濃くし、
+     どの地の上でもコントラスト比 4.5 以上にした（いちばん低いもの：fg-3／surface-2 5.01） */
+  --color-page: light-dark(#dedad2, #161514);
+  --color-surface: light-dark(#e9e6df, #201f1d);
+  --color-surface-2: light-dark(#d6d1c7, #2b2926);
   /* 文字：本文、補足、さらに薄いもの（モックの --text、--text-2、--text-3） */
   --color-fg: light-dark(#1f1e1c, #ecebe7);
-  --color-fg-2: light-dark(#5f5b55, #b4afa7);
-  --color-fg-3: light-dark(#8a857d, #8a857d);
-  --color-line: light-dark(#e3e0d9, #363431);
-  --color-accent: light-dark(#2f5d8a, #8ab4e0);
-  --color-accent-weak: light-dark(#e6eef6, #233241);
-  --color-on-accent: light-dark(#ffffff, #0f1c29);
-  --color-danger: light-dark(#b3392f, #e57366);
-  --color-warn: light-dark(#a35f00, #e3a548);
+  --color-fg-2: light-dark(#46423c, #b4afa7);
+  --color-fg-3: light-dark(#58534c, #8a857d);
+  --color-line: light-dark(#c6c0b5, #363431);
+  /* 選んでいる印・主なボタン・キーボード操作の枠の色。ライトはモックと同じ青。
+     ダークはユーザーの好みで、モックの青（#8ab4e0、#233241、#0f1c29）から黄色系に変えた（M1-6、2026-12-10。要件定義書 3.8）。
+     ダークのコントラスト比（計算値）：accent／accent-weak 7.5、on-accent／accent 10.3、accent／page 10.9 */
+  --color-accent: light-dark(#2a5580, #f0c24b);
+  --color-accent-weak: light-dark(#cdd8e4, #3d3216);
+  --color-on-accent: light-dark(#ffffff, #1f1a0a);
+  --color-danger: light-dark(#962e26, #e57366);
+  --color-warn: light-dark(#784600, #e3a548);
   --color-star-on: light-dark(#e0a100, #f0b400);
   --color-star-off: light-dark(#d8d4cc, #4a4743);
   /* 別の版（文庫版など）の目印（モックの --variant-bg、--variant-text） */
@@ -42,16 +52,35 @@
   /* ダイアログやボトムシートの後ろを暗くする色 */
   --color-backdrop: rgb(0 0 0 / 0.4);
 
+  /* サイドメニューの後ろを暗くする色（モックの #drawer-backdrop） */
+  --color-drawer-backdrop: rgb(0 0 0 / 0.35);
+
   --shadow-overlay: 0 8px 30px light-dark(rgb(0 0 0 / 0.14), rgb(0 0 0 / 0.5));
   --radius-card: 10px;
 
-  /* 文字はモックと同じく端末の文字を使う（Web フォントは読み込まない） */
-  --font-sans: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+  /* PC とスマホの境目。幅 834px（iPad Pro 11 インチの縦）以上を PC、833px 以下をスマホの見た目にする
+     （M1-6、2026-12-10 ユーザーが決定。モックは 900px）。pc: で PC、max-pc: でスマホの見た目を書く */
+  --breakpoint-pc: 834px;
+  /* サイドメニューの幅：全角7文字（15px × 7）＋項目の余白（内側 14px と外側 8px を左右に）＋区切りの線 1px
+     （M1-6、2026-12-10 ユーザーが決定。モックは 232px。境目を狭めたので、一覧の幅を残すために狭くした） */
+  --spacing-sidebar: 150px;
+  /* 上のバーの高さ（モックの --topbar-h） */
+  --spacing-topbar: 56px;
+
+  /* 文字は端末に入っているものを使う（Web フォントは読み込まない）。前にあるものから、入っているものを使う
+     （M1-6、2026-12-10 ユーザーが決定。要件定義書 3.8）
+     - HackGen：ユーザーの好み。入れている端末でだけ効く
+     - Noto Sans JP：ユーザーの指定。Android では名前が Noto Sans CJK JP なので、続けて書く
+     - そのあとは各端末の標準の日本語の文字：ヒラギノ（iPhone・Mac）、游ゴシック（Windows）、端末の標準 */
+  --font-sans:
+    "HackGen", "Noto Sans JP", "Noto Sans CJK JP", "Hiragino Sans", "Yu Gothic UI", system-ui, -apple-system, sans-serif;
+  /* 文字の幅がそろう文字（エラーコードなど）。HackGen はもともと幅がそろう文字なので、こちらでも先に使う */
+  --font-mono: "HackGen Console", "HackGen", ui-monospace, Consolas, "Courier New", monospace;
 }
 
 @layer base {
   body {
-    background-color: var(--color-base);
+    background-color: var(--color-page);
     color: var(--color-fg);
     font-size: 15px;
     line-height: 1.5;

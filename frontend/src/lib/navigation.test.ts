@@ -7,8 +7,8 @@ describe("safeNextPath（ログインのあとに戻る画面）", () => {
   });
 
   test("無ければホーム", () => {
-    expect(safeNextPath(null)).toBe("/");
-    expect(safeNextPath("")).toBe("/");
+    expect(safeNextPath(null)).toBe("/shelf");
+    expect(safeNextPath("")).toBe("/shelf");
   });
 
   test.each([
@@ -19,11 +19,11 @@ describe("safeNextPath（ログインのあとに戻る画面）", () => {
     ["javascript:alert(1)"],
     ["shelf"],
   ])("別のサイトや、このサイトの場所でないもの（%j）はホームにする", (next) => {
-    expect(safeNextPath(next)).toBe("/");
+    expect(safeNextPath(next)).toBe("/shelf");
   });
 
   test("ログイン画面に戻ろうとしたら、行ったり来たりしないようホームにする", () => {
-    expect(safeNextPath("/login")).toBe("/");
-    expect(safeNextPath("/login/?next=/shelf")).toBe("/");
+    expect(safeNextPath("/login")).toBe("/shelf");
+    expect(safeNextPath("/login/?next=/shelf")).toBe("/shelf");
   });
 });

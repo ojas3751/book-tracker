@@ -23,7 +23,7 @@
   /* 画面の地、カードやパネル、一段沈んだ面（モックの --bg、--surface、--surface-2）。
      色の名前は、Tailwind の文字の大きさ（text-xs、text-sm、text-base、text-lg など）と同じにしない。
      同じだと text-base が「文字の色を地の色にする」に変わり、文字が見えなくなる（M1-6 で起きた）。
-     ライトは、ユーザーから「まぶしい」と言われ、モックより二段落とした色を試している（M1-6、2026-12-10。採用するかは未確定）。
+     ライトは、ユーザーから「まぶしい」と言われ、モックより二段落とした色にした（M1-6、2026-12-10 決定。要件定義書 3.8）。
      モックのライト：page #f6f5f2、surface #ffffff、surface-2 #f0eee9、line #e3e0d9、fg-2 #5f5b55、fg-3 #8a857d、
      accent #2f5d8a、accent-weak #e6eef6、danger #b3392f、warn #a35f00。
      地を落とすと薄い文字が読みにくくなるので、fg-2・fg-3・accent・danger・warn も濃くし、

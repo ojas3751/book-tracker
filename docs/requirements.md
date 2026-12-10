@@ -701,8 +701,9 @@ Node.js と Docker は EC2 に入れない。画面は手元でビルドした�
 | 秘密情報の渡し方（Rails） | 環境変数だけを使う。Rails の暗号化した設定ファイル（credentials）は使わない | 秘密情報の置き場所を、AWS のパラメータストアと手元の環境変数の2つだけにする（7.4）。鍵のファイルはコミットしないように `.gitignore` に入れた |
 | テスト（Rails） | RSpec。コードの書き方の検査に RuboCop | RSpec は、日本の Rails の開発で広く使われている。RuboCop は Rails の新しいプロジェクトに標準で入る |
 | テスト（画面） | Vitest。コードの書き方の検査に ESLint | Vitest は TaskManagement と同じで、使い方が分かっている |
-| 動作の確認 | マイルストーンごとに、PC（Chrome、Edge）とスマホ（Pixel 9）で手で確かめる（6.4） | 画面の動き（重ねて開くページ、ボトムシートなど）は、自動のテストより実機で見た方が確かなため |
-| CI | GitHub Actions。プルリクエストと main への push のたびに、画面と Rails のそれぞれで検査・テスト・ビルドを走らせる（`.github/workflows/ci.yml`）。画面は ESLint・型のチェック・Vitest・静的な書き出し。Rails は RSpec（MySQL を CI の中で起動）・RuboCop・安全性の検査（Brakeman、bundler-audit）。API の定義と型の作り直し忘れも、作り直して差がないかで確かめる（7.3） | TaskManagement と同じ。安全性の検査は Rails の新しいプロジェクトに標準で入るもので、公開リポジトリなので入れておく |
+| 画面を本物のブラウザで動かすテスト（E2E テスト） | Playwright（2026-12-10 決定、#56）。MySQL・Rails・画面を一緒に起動し、大事な流れに絞って確かめる（ログイン、ログインしていないときの移り方と戻り先、ログアウト、サイドメニュー、表示の色。M1-7 からは重ねて開くページの開閉と戻る操作）。PC（1280×800）とスマホ（Playwright の Pixel 9 の設定）の2つの幅で、Chromium で動かす。最初に1回だけログインし、その状態をほかのテストで使い回す。手元では `frontend/` で `npm run e2e`（Docker の Rails と開発用の DB、`.env` の固定のユーザーを使う）。CI では Rails を開発用の設定で起動し、ダミーの値で固定のユーザーを作る | URL と戻る操作が絡む動き（重ねて開くページ）は、Vitest のブラウザのまね（jsdom）では確かめにくいため。使うブラウザは Chrome と Edge（6.4）でどちらも Chromium なので、Chromium だけで動かす。ログインし直すたびに試行の回数（7.5）を使うので、ログインは使い回す。E2E テストが本などのデータを書き込むようになったら（M2 以降）、開発用の DB と分ける（未確定） |
+| 動作の確認 | マイルストーンごとに、PC（Chrome、Edge）とスマホ（Pixel 9）で手で確かめる（6.4） | 画面の動き（重ねて開くページ、ボトムシートなど）は、自動のテストより実機で見た方が確かなため。E2E テストを入れたあとも、指での操作の感触は自動では確かめきれないので、手での確認は残す |
+| CI | GitHub Actions。プルリクエストと main への push のたびに、画面と Rails のそれぞれで検査・テスト・ビルドを走らせる（`.github/workflows/ci.yml`）。画面は ESLint・型のチェック・Vitest・静的な書き出し。Rails は RSpec（MySQL を CI の中で起動）・RuboCop・安全性の検査（Brakeman、bundler-audit）。API の定義と型の作り直し忘れも、作り直して差がないかで確かめる（7.3）。E2E テストも別に走らせ、失敗したら結果（画面の記録を含む）を7日間残す | TaskManagement と同じ。安全性の検査は Rails の新しいプロジェクトに標準で入るもので、公開リポジトリなので入れておく |
 | 実装用の領域ラベル | `frontend` `backend` `db`（`infra` は既にある） | TaskManagement と同じ分け方 |
 
 ### 7.8 使う版

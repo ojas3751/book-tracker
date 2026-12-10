@@ -64,6 +64,7 @@ CI（`.github/workflows/ci.yml`）と同じものを手元で動かすときの�
 | --- | --- |
 | Rails | `docker compose exec api bin/ci`（RuboCop、安全性の検査、RSpec） |
 | 画面 | `frontend/` で `npm run lint`、`npm run typecheck`、`npm test`、`npm run build` |
+| 画面を本物のブラウザで動かすテスト（E2E） | `frontend/` で `npm run e2e`（Playwright）。Docker の Rails を使い、`.env` の固定のユーザーでログインする。画面の開発サーバーが動いていなければ起動する。初めてのときは `npx playwright install chromium` でブラウザを入れる |
 
 ---
 

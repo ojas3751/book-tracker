@@ -45,12 +45,15 @@ function ErrorDialog({ title, error, onClose }: { title: string; error: AppError
     // 開いたら［閉じる］に移り、閉じたら元の場所（押したボタンなど）に戻る
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     closeRef.current?.focus();
+    // Esc は、このポップアップだけを閉じる。スマホのメニューや重ねて開くページより先に受け（capture）、閉じたら印を付ける
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      onClose();
     };
-    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("keydown", onKeyDown, true);
     return () => {
-      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("keydown", onKeyDown, true);
       previous?.focus();
     };
   }, [onClose]);

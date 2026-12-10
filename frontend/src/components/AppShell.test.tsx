@@ -49,7 +49,7 @@ describe("画面の枠（サイドメニューと上のバー）", () => {
     fireEvent.click(screen.getByRole("button", { name: "メニューを開く" }));
     expect(menu().className).not.toMatch(/(^| )invisible/);
 
-    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.keyDown(document.body, { key: "Escape" });
     expect(menu().className).toMatch(/(^| )invisible/);
 
     fireEvent.click(screen.getByRole("button", { name: "メニューを開く" }));

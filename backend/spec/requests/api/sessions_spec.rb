@@ -62,7 +62,7 @@ RSpec.describe "Session API", type: :request do
         schema "$ref" => "#/components/schemas/Error"
 
         before do
-          3.times { post "/api/session", params: { login_id: "owner", password: "wrong-password-123" }, as: :json }
+          5.times { post "/api/session", params: { login_id: "owner", password: "wrong-password-123" }, as: :json }
         end
 
         run_test! do |response|
@@ -185,14 +185,44 @@ RSpec.describe "Session API", type: :request do
   end
 
   describe "ログインの試行の制限" do
-    it "10分に3回まで。10分たてば、またログインできる" do
-      user
-      3.times { post "/api/session", params: { login_id: "owner", password: "wrong-password-123" }, as: :json }
+    def fail_login(times)
+      times.times { post "/api/session", params: { login_id: "owner", password: "wrong-password-123" }, as: :json }
+    end
+
+    before { user }
+
+    it "5回目までは試せる" do
+      fail_login(4)
+      sign_in(user)
+    end
+
+    it "5回を超えると、正しいパスワードでも断る。最初の試行から10分たてば、またログインできる" do
+      fail_login(5)
       post "/api/session", params: { login_id: "owner", password: RecordHelpers::TEST_PASSWORD }, as: :json
       expect(response).to have_http_status(:too_many_requests)
 
-      travel 10.minutes + 1.second
+      travel 10.minutes - 1.second
+      post "/api/session", params: { login_id: "owner", password: RecordHelpers::TEST_PASSWORD }, as: :json
+      expect(response).to have_http_status(:too_many_requests)
+
+      travel 2.seconds
       sign_in(user)
+    end
+
+    it "ログインに成功したら、回数と10分の区切りを消す" do
+      fail_login(4)
+      sign_in(user)
+
+      # 回数が消えているので、また5回まで試せる
+      travel 9.minutes
+      fail_login(5)
+      expect(response.parsed_body.dig("error", "code")).to eq "AU-02"
+
+      # 10分の区切りは、成功のあとの最初の試行（9分後）から数え直している。
+      # 最初の区切りのまま（10分後に切れる）なら、11分後のここでは数え直しになっている
+      travel 2.minutes
+      post "/api/session", params: { login_id: "owner", password: RecordHelpers::TEST_PASSWORD }, as: :json
+      expect(response).to have_http_status(:too_many_requests)
     end
   end
 

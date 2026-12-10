@@ -99,3 +99,64 @@ jobs:
         run: |
           bin/rails rswag:specs:swaggerize
           git diff --exit-code -- openapi/
+
+  # 画面を本物のブラウザで動かす自動テスト（E2E テスト。Playwright）。
+  # MySQL・Rails・画面を一緒に起動し、手元と同じく 127.0.0.1 で開く（frontend/playwright.config.ts）
+  e2e:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:9.7
+        env:
+          MYSQL_ROOT_PASSWORD: ci-only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci-only"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      # 画面から Rails を呼べる設定（CORS、送り元の確認）は手元の開発用の設定にだけあるので、development で動かす
+      RAILS_ENV: development
+      DB_HOST: 127.0.0.1
+      # CI の中だけで使い捨てる値。秘密情報ではない
+      DB_PASSWORD: ci-only
+      OWNER_LOGIN_ID: e2e-owner
+      OWNER_PASSWORD: e2e-dummy-password
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          working-directory: backend
+          bundler-cache: true
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.node-version
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+        working-directory: frontend
+
+      # Playwright が使うブラウザ（Chromium）と、動かすのに要る Linux の部品を入れる
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+
+      # DB を作り、固定のユーザーを上のダミーの値で作る
+      - run: bin/rails db:prepare && bin/rails owner:setup
+        working-directory: backend
+
+      # Rails と画面の開発サーバーは、Playwright が起動する
+      - run: npm run e2e
+        working-directory: frontend
+
+      # 失敗したときに、どの画面で何が起きたかを見られるよう、結果（画面の記録を含む）を残す
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+          retention-days: 7

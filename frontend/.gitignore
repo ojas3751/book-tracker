@@ -13,6 +13,11 @@
 # testing
 /coverage
 
+# E2E テスト（Playwright）の結果と、ログインした状態（Cookie）を保存したファイル
+/test-results/
+/playwright-report/
+/playwright/.auth/
+
 # next.js
 /.next/
 /out/

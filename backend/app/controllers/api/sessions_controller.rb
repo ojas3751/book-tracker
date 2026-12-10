@@ -8,12 +8,16 @@ module Api
     # Rails の cache_store はテストで数えない設定（null_store）なので、専用のものを使う
     LOGIN_ATTEMPTS = ActiveSupport::Cache::MemoryStore.new
 
+    # パスワードの総当たりを遅らせる。同じ送り元から、最初の試行から10分の間に5回まで。
+    # ログインに成功したら、回数も10分の区切りも消す
+    LOGIN_ATTEMPT_LIMIT = 5
+    LOGIN_ATTEMPT_WINDOW = 10.minutes
+
     # ログアウトは、ログインが切れていても成功として返す（画面はどちらでもログイン画面に移るため）
     allow_unauthenticated_access only: %i[create destroy]
 
-    # パスワードの総当たりを遅らせる。同じ送り元から10分に3回まで（成功したログインも数える）
-    rate_limit to: 3, within: 10.minutes, only: :create, store: LOGIN_ATTEMPTS,
-               with: -> { raise ApiError.new(:too_many_attempts, "rate limited") }
+    # Rails 標準の rate_limit には、成功したときに回数を消す仕組みが無いので、同じ数え方を自前で書く
+    before_action :count_login_attempt, only: :create
 
     def show
       render json: user_json(Current.user)
@@ -25,6 +29,7 @@ module Api
       # 入力した ID やパスワードは、エラーの記録にも書かない（6.2）
       raise ApiError.new(:login_failed, "login failed") unless user
 
+      LOGIN_ATTEMPTS.delete(login_attempts_key)
       start_new_session_for(user)
       render json: user_json(user), status: :created
     end
@@ -36,6 +41,16 @@ module Api
     end
 
     private
+
+    # 期限は最初の試行のときに決まり、数を足しても延びない（MemoryStore#increment は期限を引き継ぐ）
+    def count_login_attempt
+      count = LOGIN_ATTEMPTS.increment(login_attempts_key, 1, expires_in: LOGIN_ATTEMPT_WINDOW)
+      raise ApiError.new(:too_many_attempts, "rate limited") if count > LOGIN_ATTEMPT_LIMIT
+    end
+
+    def login_attempts_key
+      "login-attempts:#{request.remote_ip}"
+    end
 
     def user_json(user)
       { user: { login_id: user.login_id } }

@@ -13,8 +13,9 @@ import { useErrorDialog } from "./ErrorDialog";
 /**
  * ログインしてから使う画面の枠：サイドメニュー、上のバー、画面の中身（要件定義書 4.2）。
  * 見た目と動きはモック（mock/app.html、style.css の .sidebar、.topbar）と同じ。
- * - PC（幅 900px 以上）：サイドメニューを常に左に出す
+ * - PC（幅 834px 以上）：サイドメニューを常に左に出す
  * - スマホ：普段は閉じておき、上のバーの ≡ で開く。後ろの暗い部分、Esc キー、画面の切り替えで閉じる
+ * - 右のパネル（重ねて開くページ。LayerPanels）を開いている間は、PC では上のバーと画面の中身をパネルの分だけ狭くする
  */
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -23,11 +24,15 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!drawerOpen) return;
+    // Esc は、ポップアップ → このメニュー → 重ねて開くページの順に閉じる（モックと同じ）。
+    // 重ねて開くページ（window で受ける）より先に受けるため、document で受け、閉じたら印を付ける
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setDrawerOpen(false);
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      setDrawerOpen(false);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
   }, [drawerOpen]);
 
   return (
@@ -40,7 +45,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           drawerOpen ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
       />
-      <div className="pc:ml-sidebar">
+      <div className="pc:ml-sidebar pc:has-data-layer-open:mr-panel">
         <header className="sticky top-0 z-20 flex h-topbar items-center gap-2 border-b border-line bg-[color-mix(in_srgb,var(--color-page)_92%,transparent)] px-2 backdrop-blur-sm pc:pl-4">
           <button
             type="button"

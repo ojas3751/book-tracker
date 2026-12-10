@@ -1,9 +1,15 @@
 import type { Metadata } from "next";
-import { NotYet } from "@/components/NotYet";
+import { Suspense } from "react";
+import { ShelfScreen } from "./ShelfScreen";
 
 export const metadata: Metadata = { title: "本棚" };
 
-// 本棚（ホーム。要件定義書 4.1）。一覧は M3、検索は M4 で作る
+// 本棚（ホーム。要件定義書 4.1）。重ねて開くページを URL の ?series=12 で表すので、
+// URL の ? 以降を読む画面は <Suspense> で包む（静的に書き出すときの決まり）
 export default function ShelfPage() {
-  return <NotYet milestone="M3" />;
+  return (
+    <Suspense>
+      <ShelfScreen />
+    </Suspense>
+  );
 }

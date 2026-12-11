@@ -2,25 +2,34 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api/client";
 import { request } from "@/lib/api/request";
 import { leaveToLogin } from "@/lib/navigation";
 import { SCREENS, screenTitle } from "@/lib/screens";
+import { useIsPhone } from "@/lib/useIsPhone";
 import { Button } from "./Button";
 import { useErrorDialog } from "./ErrorDialog";
+import { LayerHostContext } from "./LayerHost";
 
 /**
  * ログインしてから使う画面の枠：サイドメニュー、上のバー、画面の中身（要件定義書 4.2）。
  * 見た目と動きはモック（mock/app.html、style.css の .sidebar、.topbar）と同じ。
  * - PC（幅 834px 以上）：サイドメニューを常に左に出す
  * - スマホ：普段は閉じておき、上のバーの ≡ で開く。後ろの暗い部分、Esc キー、画面の切り替えで閉じる
- * - 右のパネル（重ねて開くページ。LayerPanels）を開いている間は、PC では上のバーと画面の中身をパネルの分だけ狭くする
+ * - 重ねて開くページ（LayerPanels）を開いている間は、
+ *   PC では上のバーと画面の中身をパネルの分だけ狭くする。スマホでは、ボトムシートの後ろにある上のバーと画面の中身を
+ *   押したり Tab キーや読み上げで移ったりできないようにする（inert。スクロールを止めるのは globals.css）
  */
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const closeDrawer = () => setDrawerOpen(false);
+  const isPhone = useIsPhone();
+  // 重ねて開くページは、画面の中身の外（下の layerRoot）に出す。中身の中にあると、中身と一緒に inert になるため
+  const [layerRoot, setLayerRoot] = useState<HTMLDivElement | null>(null);
+  const [layerOpen, setLayerOpen] = useState(false);
+  const layerHost = useMemo(() => ({ root: layerRoot, setOpen: setLayerOpen }), [layerRoot]);
 
   useEffect(() => {
     if (!drawerOpen) return;
@@ -36,31 +45,35 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [drawerOpen]);
 
   return (
-    <div className="min-h-full">
-      <SideMenu pathname={pathname} open={drawerOpen} onNavigate={closeDrawer} />
-      <div
-        aria-hidden="true"
-        onClick={closeDrawer}
-        className={`fixed inset-0 z-40 bg-drawer-backdrop transition-opacity duration-200 pc:hidden ${
-          drawerOpen ? "opacity-100" : "pointer-events-none opacity-0"
-        }`}
-      />
-      <div className="pc:ml-sidebar pc:has-data-layer-open:mr-panel">
-        <header className="sticky top-0 z-20 flex h-topbar items-center gap-2 border-b border-line bg-[color-mix(in_srgb,var(--color-page)_92%,transparent)] px-2 backdrop-blur-sm pc:pl-4">
-          <button
-            type="button"
-            aria-label="メニューを開く"
-            aria-expanded={drawerOpen}
-            onClick={() => setDrawerOpen(true)}
-            className="grid size-10 flex-none cursor-pointer place-items-center rounded-lg hover:bg-surface-2 pc:hidden"
-          >
-            <MenuIcon />
-          </button>
-          <h1 className="ml-1 flex-1 text-[17px] font-bold">{screenTitle(pathname)}</h1>
-        </header>
-        <main className="px-4 pt-3 pb-24 pc:px-6 pc:pt-4">{children}</main>
+    <LayerHostContext value={layerHost}>
+      <div className="min-h-full">
+        <SideMenu pathname={pathname} open={drawerOpen} onNavigate={closeDrawer} />
+        <div
+          aria-hidden="true"
+          onClick={closeDrawer}
+          className={`fixed inset-0 z-40 bg-drawer-backdrop transition-opacity duration-200 pc:hidden ${
+            drawerOpen ? "opacity-100" : "pointer-events-none opacity-0"
+          }`}
+        />
+        <div inert={isPhone && layerOpen} className={`pc:ml-sidebar ${layerOpen ? "pc:mr-panel" : ""}`}>
+          <header className="sticky top-0 z-20 flex h-topbar items-center gap-2 border-b border-line bg-[color-mix(in_srgb,var(--color-page)_92%,transparent)] px-2 backdrop-blur-sm pc:pl-4">
+            <button
+              type="button"
+              aria-label="メニューを開く"
+              aria-expanded={drawerOpen}
+              onClick={() => setDrawerOpen(true)}
+              className="grid size-10 flex-none cursor-pointer place-items-center rounded-lg hover:bg-surface-2 pc:hidden"
+            >
+              <MenuIcon />
+            </button>
+            <h1 className="ml-1 flex-1 text-[17px] font-bold">{screenTitle(pathname)}</h1>
+          </header>
+          <main className="px-4 pt-3 pb-24 pc:px-6 pc:pt-4">{children}</main>
+        </div>
+        {/* 重ねて開くページ（LayerPanels）を出す場所 */}
+        <div ref={setLayerRoot} />
       </div>
-    </div>
+    </LayerHostContext>
   );
 }
 

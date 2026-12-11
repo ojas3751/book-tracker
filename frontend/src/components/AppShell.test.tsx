@@ -1,31 +1,48 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { type ReactNode, use, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { AppShell } from "./AppShell";
 import { ErrorDialogProvider } from "./ErrorDialog";
+import { LayerHostContext } from "./LayerHost";
 
-const { deleteMock, leaveMock, pathnameMock } = vi.hoisted(() => ({
+const { deleteMock, leaveMock, pathnameMock, isPhoneMock } = vi.hoisted(() => ({
   deleteMock: vi.fn(),
   leaveMock: vi.fn(),
   pathnameMock: vi.fn(() => "/shelf"),
+  isPhoneMock: vi.fn(() => false),
 }));
 vi.mock("@/lib/api/client", () => ({ api: { DELETE: deleteMock } }));
 vi.mock("@/lib/navigation", () => ({ leaveToLogin: leaveMock, redirectToLogin: vi.fn(), isOnLoginPage: () => false }));
 vi.mock("next/navigation", () => ({ usePathname: pathnameMock }));
+// jsdom には画面の幅の条件（matchMedia）が無いので、スマホかどうかはテストで決める
+vi.mock("@/lib/useIsPhone", () => ({ useIsPhone: isPhoneMock }));
 
-beforeEach(() => pathnameMock.mockReturnValue("/shelf"));
+beforeEach(() => {
+  pathnameMock.mockReturnValue("/shelf");
+  isPhoneMock.mockReturnValue(false);
+});
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
 });
 
-function renderShell() {
+function renderShell(children: ReactNode = <p>画面の中身</p>) {
   render(
     <ErrorDialogProvider>
-      <AppShell>
-        <p>画面の中身</p>
-      </AppShell>
+      <AppShell>{children}</AppShell>
     </ErrorDialogProvider>,
   );
+}
+
+/** 重ねて開くページ（LayerPanels）の代わり。開いていると枠に知らせ、枠が用意した場所に中身を出す */
+function OpenLayer() {
+  const host = use(LayerHostContext)!;
+  useEffect(() => {
+    host.setOpen(true);
+    return () => host.setOpen(false);
+  }, [host]);
+  return host.root && createPortal(<section aria-label="重ねたページ" />, host.root);
 }
 
 const menu = () => screen.getByRole("complementary", { name: "メニュー", hidden: true });
@@ -55,6 +72,31 @@ describe("画面の枠（サイドメニューと上のバー）", () => {
     fireEvent.click(screen.getByRole("button", { name: "メニューを開く" }));
     fireEvent.click(document.querySelector("[aria-hidden='true'].fixed")!);
     expect(menu().className).toMatch(/(^| )invisible/);
+  });
+
+  test("PC で重ねて開くページを開いている間は、画面の中身をパネルの分だけ狭くし、操作できるままにする", () => {
+    renderShell(<OpenLayer />);
+    const content = screen.getByRole("main").parentElement!;
+    expect(content.className).toContain("pc:mr-panel");
+    expect(content.hasAttribute("inert")).toBe(false);
+    // 重ねたページは、画面の中身の外に出す
+    expect(content.contains(screen.getByRole("region", { name: "重ねたページ" }))).toBe(false);
+  });
+
+  test("スマホで重ねて開くページを開いている間は、上のバーと画面の中身を操作できないようにする", () => {
+    isPhoneMock.mockReturnValue(true);
+    renderShell(<OpenLayer />);
+    const content = screen.getByRole("main", { hidden: true }).parentElement!;
+    expect(content.hasAttribute("inert")).toBe(true);
+    expect(screen.getByRole("region", { name: "重ねたページ" })).toBeDefined();
+  });
+
+  test("重ねて開くページを開いていなければ、スマホでも画面の中身を操作できる", () => {
+    isPhoneMock.mockReturnValue(true);
+    renderShell();
+    const content = screen.getByRole("main").parentElement!;
+    expect(content.hasAttribute("inert")).toBe(false);
+    expect(content.className).not.toContain("pc:mr-panel");
   });
 
   test("［ログアウト］でログアウトし、ログイン画面に移る", async () => {

@@ -49,10 +49,11 @@
   /* 別の版（文庫版など）の目印（モックの --variant-bg、--variant-text） */
   --color-variant-bg: light-dark(#f3e8d4, #3a2e1a);
   --color-variant-fg: light-dark(#7a4d00, #f0c47a);
-  /* ダイアログやボトムシートの後ろを暗くする色 */
+  /* ポップアップの後ろを暗くする色 */
   --color-backdrop: rgb(0 0 0 / 0.4);
 
-  /* サイドメニューの後ろを暗くする色（モックの #drawer-backdrop） */
+  /* サイドメニューとボトムシートの後ろを暗くする色（モックの #drawer-backdrop、#sheet-backdrop）。
+     ボトムシートは、上の backdrop（モックのポップアップと同じ 0.4）ではなく、モックのとおりこちらを使う */
   --color-drawer-backdrop: rgb(0 0 0 / 0.35);
 
   --shadow-overlay: 0 8px 30px light-dark(rgb(0 0 0 / 0.14), rgb(0 0 0 / 0.5));
@@ -92,5 +93,13 @@
   :focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
+  }
+
+  /* スマホでボトムシート（重ねて開くページ。LayerPanels）を開いている間は、後ろの一覧をスクロールさせない（要件定義書 4.7）。
+     PC の右のパネルでは、一覧は操作できるままにする */
+  html:has([data-layer-open]) {
+    @variant max-pc {
+      overflow: hidden;
+    }
   }
 }

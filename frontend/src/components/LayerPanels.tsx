@@ -165,8 +165,10 @@ function LayerPanel({
     if (layerKey) headingRef.current?.focus({ preventScroll: true });
   }, [layerKey]);
 
-  // シートの高さ（モックと同じ）。2枚目は1枚目より高くし、1枚目をすっかり覆う（上に重ねたと分かるように）
-  const sheetHeight = full ? "max-pc:h-dvh max-pc:rounded-none" : depth === 0 ? "max-pc:h-[74dvh]" : "max-pc:h-[84dvh]";
+  // シートの高さ（M1-8、2026-12-11 ユーザーが決定。モックは 74dvh と 84dvh）。
+  // 2枚目は1枚目より低くし、ブックページを開いていても、上に1枚目（シリーズページ）の見出しが見えるようにする。
+  // 本の題名がシリーズの名前と違う作品（「氷菓」から始まる古典部シリーズなど）でも、どのシリーズの本か分かるように
+  const sheetHeight = full ? "max-pc:h-dvh max-pc:rounded-none" : depth === 0 ? "max-pc:h-[85dvh]" : "max-pc:h-[77dvh]";
 
   return (
     <section

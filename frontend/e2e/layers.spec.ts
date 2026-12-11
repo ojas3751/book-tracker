@@ -163,7 +163,7 @@ test.describe("スマホのボトムシート", () => {
     const box = (await sheet.boundingBox())!;
     expect(box.width).toBeCloseTo(viewport.width, 0);
     expect(box.y + box.height).toBeCloseTo(viewport.height, 0);
-    expect(height).toBeCloseTo(viewport.height * 0.74, -1);
+    expect(height).toBeCloseTo(viewport.height * 0.85, -1);
 
     await expect(backdrop(page)).toHaveCSS("opacity", "1");
     await expect(content(page)).toHaveAttribute("inert");
@@ -187,12 +187,14 @@ test.describe("スマホのボトムシート", () => {
     const book = panel(page, "仮の本 301");
     await expect(book).toBeVisible();
     await expect(panel(page, "仮のシリーズ 3")).toHaveAttribute("inert");
-    // 2枚目は1枚目より高く、1枚目を覆う。2枚目より上を押すと、届くのは暗い部分
-    expect(await settledHeight(book)).toBeCloseTo(page.viewportSize()!.height * 0.84, -1);
+    // 2枚目は1枚目より低く、上に1枚目の見出しが見える。見えている1枚目の見出しを押しても、届くのは暗い部分
+    expect(await settledHeight(book)).toBeCloseTo(page.viewportSize()!.height * 0.77, -1);
     const bookTop = (await book.boundingBox())!.y;
+    const seriesHeading = (await panel(page, "仮のシリーズ 3").getByRole("heading").boundingBox())!;
+    expect(seriesHeading.y + seriesHeading.height).toBeLessThanOrEqual(bookTop);
     const hit = await page.evaluate(
-      (y) => document.elementFromPoint(20, y)?.hasAttribute("data-sheet-backdrop"),
-      bookTop - 5,
+      (y) => document.elementFromPoint(100, y)?.hasAttribute("data-sheet-backdrop"),
+      seriesHeading.y + seriesHeading.height / 2,
     );
     expect(hit).toBe(true);
 

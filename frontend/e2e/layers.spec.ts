@@ -148,6 +148,15 @@ test.describe("スマホのボトムシート", () => {
     return (await sheet.boundingBox())!.height;
   }
 
+  /** 1枚目（シリーズページ）の見出しの行の下の端が、2枚目の上の端とちょうど重なる（見出しの行の下の線 1px だけは2枚目に隠れる） */
+  async function expectSeriesHeaderJustAbove(page: Page, book: Locator) {
+    const header = (await panel(page, "仮のシリーズ 3").locator("header").boundingBox())!;
+    const bookTop = (await book.boundingBox())!.y;
+    const hidden = header.y + header.height - bookTop;
+    expect(hidden).toBeGreaterThanOrEqual(0);
+    expect(hidden).toBeLessThanOrEqual(1.5);
+  }
+
   test("一覧から開くと下から出し、後ろを暗くして操作もスクロールもできないようにする。ブラウザの戻る操作で閉じる", async ({
     page,
   }) => {
@@ -187,16 +196,20 @@ test.describe("スマホのボトムシート", () => {
     const book = panel(page, "仮の本 301");
     await expect(book).toBeVisible();
     await expect(panel(page, "仮のシリーズ 3")).toHaveAttribute("inert");
-    // 2枚目は1枚目より低く、上に1枚目の見出しが見える。見えている1枚目の見出しを押しても、届くのは暗い部分
-    expect(await settledHeight(book)).toBeCloseTo(page.viewportSize()!.height * 0.77, -1);
-    const bookTop = (await book.boundingBox())!.y;
+    // 2枚目は1枚目より低く、上に1枚目の見出しの行がちょうど見える。見えている1枚目の見出しを押しても、届くのは暗い部分
+    await settledHeight(book);
+    await expectSeriesHeaderJustAbove(page, book);
     const seriesHeading = (await panel(page, "仮のシリーズ 3").getByRole("heading").boundingBox())!;
-    expect(seriesHeading.y + seriesHeading.height).toBeLessThanOrEqual(bookTop);
     const hit = await page.evaluate(
       (y) => document.elementFromPoint(100, y)?.hasAttribute("data-sheet-backdrop"),
       seriesHeading.y + seriesHeading.height / 2,
     );
     expect(hit).toBe(true);
+
+    // 背の低い画面（スマホを横にしたときなど）でも、見出しの行は隠れない
+    await page.setViewportSize({ width: 360, height: 600 });
+    await settledHeight(book);
+    await expectSeriesHeaderJustAbove(page, book);
 
     await backdrop(page).click({ position: { x: 20, y: 20 } });
     await expect(page).toHaveURL("/shelf?series=3");

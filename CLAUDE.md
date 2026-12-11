@@ -75,9 +75,9 @@ CI（`.github/workflows/ci.yml`）と同じものを手元で動かすときの�
 
 ## AWS（Terraform）
 
-AWS のアカウントは TaskManagement と同じ。
+AWS のアカウントは、ほかのアプリと共用している（要件定義書 7.1）。
 
-- Claude が実行してよいのは `terraform fmt`・`validate`・`plan` と、AWS の読み取りだけ。プロファイルは読み取り専用の `taskmgmt-readonly` を使う（`$env:AWS_PROFILE='taskmgmt-readonly'`）
+- Claude が実行してよいのは `terraform fmt`・`validate`・`plan` と、AWS の読み取りだけ。プロファイルは読み取り専用の `booktracker-readonly` を使う（`$env:AWS_PROFILE='booktracker-readonly'`）
 - `terraform apply`・`destroy` など AWS の実物を変える操作は、ユーザーが行う。必要なときは打つコマンドを伝えて止まる（`.claude/hooks/guard-aws.ps1` でも止める）
 - `.tf` の `provider` にプロファイルを書かない。書くと plan が書き込みのできる鍵で動いてしまう
 - `terraform.tfstate` と `terraform.tfvars` は秘密情報（DB のパスワード、自宅の IP）を含みうるので読まない

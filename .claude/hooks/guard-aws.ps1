@@ -4,8 +4,7 @@
 # - 読み取り専用以外のプロファイルの使用、認証情報の直接指定
 # - 認証情報ファイル（~/.aws/credentials）を読むこと、キーを表示するコマンド
 #
-# TaskManagement の同じ名前のフックを、このリポジトリ用に写したもの。
-# AWS のアカウントは TaskManagement と同じなので、AI が使ってよいプロファイルも同じ（taskmgmt-readonly）。
+# AI が使ってよいのは、読み取り専用のロールに切り替えるプロファイル（下の $readonlyProfile）だけ。
 #
 # settings.json の deny は「コマンドの先頭一致」なので、`terraform -chdir=infra apply`
 # のように途中にオプションが挟まるとすり抜ける。こちらはコマンド全体を調べる本命の歯止め。
@@ -44,7 +43,7 @@ try {
 }
 if ([string]::IsNullOrWhiteSpace($command)) { $command = $raw }
 
-$readonlyProfile = 'taskmgmt-readonly'
+$readonlyProfile = 'booktracker-readonly'
 
 # --- 判定 -----------------------------------------------------------------
 # terraform のサブコマンドは「terraform <グローバルオプション>* <サブコマンド>」の形を取る。
@@ -98,7 +97,7 @@ if ($command -match '(?<![\w])AWS_(ACCESS_KEY_ID|SECRET_ACCESS_KEY|SESSION_TOKEN
 [ブロック] AWS の認証情報を環境変数で扱う操作は、AI には実行させません。
 
 キーの値を AI が扱うと、会話のログに残るおそれがあります。
-AWS へのアクセスは --profile taskmgmt-readonly だけで行ってください。
+AWS へのアクセスは --profile booktracker-readonly だけで行ってください。
 '@
 }
 

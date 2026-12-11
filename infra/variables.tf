@@ -61,7 +61,7 @@ variable "db_engine_version" {
 }
 
 variable "alert_topic_name" {
-  description = "アラームの通知先にする SNS トピックの名前。TaskManagement で作った安全装置の通知先を使う"
+  description = "アラームの通知先にする SNS トピックの名前。アカウント全体の安全装置の通知先を使う"
   type        = string
   default     = "guard-alerts"
 }

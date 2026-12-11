@@ -12,8 +12,7 @@
 #   インスタンスプロファイル   … ロールを EC2 に渡すための入れ物（EC2 にはこれを指定する）
 #
 # 名前は必ず booktracker- で始める。作業者ユーザーが作ってよいロールを、
-# 名前の先頭で限っているため（TaskManagement の docs/security.md の 2.3。
-# booktracker- を足すのは、M1-11 で apply する前にユーザーが行う）。
+# 名前の先頭で限っているため（booktracker- を足すのは、M1-11 で apply する前にユーザーが行う）。
 
 resource "aws_iam_role" "ec2" {
   name        = "${var.name_prefix}-ec2"

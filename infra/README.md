@@ -4,7 +4,7 @@
 
 > **いまは M1-9（設計図を書いた）まで。** まだ AWS には何も作っていない。載せるスクリプト（作業の始めと終わり、DB の退避と復元、アプリの入れ替え）は M1-10、実際に AWS に置いて確かめるのは M1-11（[実装計画](../docs/implementation-plan.md) の 3.6.1）。構成を決めた理由は [要件定義書](../docs/requirements.md) の 7.4。
 
-TaskManagement の `infra/` をもとに、MySQL と Rails 用に書き直した。AWS のアカウントも、費用の安全装置（予算の通知、夜間の停止など）も TaskManagement と同じものを使う。
+AWS のアカウントと、費用の安全装置（予算の通知、夜間の停止など）は、ほかのアプリと共用している（要件定義書 7.1、7.4）。
 
 このフォルダには、Terraform が2つある。
 
@@ -43,7 +43,7 @@ TaskManagement の `infra/` をもとに、MySQL と Rails 用に書き直した
 | [alarm.tf](alarm.tf) | 1時間ほぼ何もしていなければ EC2 を終了するアラーム | 無料枠の範囲 |
 | [outputs.tf](outputs.tf) | 作った後に表示する値（URL、サーバーに入るコマンド、載せるスクリプトが使う名前） | — |
 
-動かしている間の料金は、TaskManagement と同じ程度（約 $0.05/時）の見込み（未確認。M1-11 で確かめる）。
+動かしている間の料金は、約 $0.05/時の見込み（未確認。M1-11 で確かめる）。
 
 読む順番のおすすめ：`network.tf` → `security.tf` → `iam.tf` → `ec2.tf` → `rds.tf` → `persistent.tf` → `alarm.tf`。外側（ネットワーク）から内側（サーバーとデータベース）へ向かう順になっている。
 
@@ -62,7 +62,7 @@ TaskManagement の `infra/` をもとに、MySQL と Rails 用に書き直した
 
 ## 名前と秘密情報の置き場
 
-AWS に作るものの名前は `booktracker-` で始める（パラメータストアは `/booktracker/`）。作業者ユーザー（`taskmgmt-worker`）が作ってよいロールは名前の先頭で限っているので、**最初に apply する前に、その許可に `booktracker-` を足す**（M1-11。足す内容は Claude が用意する）。
+AWS に作るものの名前は `booktracker-` で始める（パラメータストアは `/booktracker/`）。作業者ユーザーが作ってよいロールは名前の先頭で限っているので、**最初に apply する前に、その許可に `booktracker-` を足す**（M1-11。足す内容は Claude が用意する）。
 
 | パラメータストアの名前 | 中身 | 誰が作るか |
 | --- | --- | --- |
@@ -121,12 +121,12 @@ AWS プロバイダをダウンロードする。AWS には何も作らない。
 どの鍵（プロファイル）を使うかは、コマンドの前に環境変数で指定する:
 
 ```powershell
-# 人が apply / destroy するとき
-$env:AWS_PROFILE = "taskmgmt"
+# 人が apply / destroy するとき（作業者の鍵を登録したプロファイルの名前にする）
+$env:AWS_PROFILE = "<作業者のプロファイル>"
 terraform -chdir=infra apply
 
 # AI が plan するとき
-$env:AWS_PROFILE = "taskmgmt-readonly"
+$env:AWS_PROFILE = "booktracker-readonly"
 terraform -chdir=infra plan
 ```
 

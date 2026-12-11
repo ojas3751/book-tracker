@@ -1,0 +1,36 @@
+# =============================================================================
+# Rails を動かす仕組み（EC2 の /etc/systemd/system/booktracker-api.service になる）
+# =============================================================================
+#
+# systemd は、Linux でサーバーのプログラムを起動・停止・見張りする仕組み。
+#   systemctl start booktracker-api    起動
+#   systemctl stop booktracker-api     停止
+#   systemctl status booktracker-api   状態を見る
+#   tail /var/log/booktracker/rails.log  記録を見る
+
+[Unit]
+Description=booktracker API (Rails)
+After=network-online.target
+Wants=network-online.target
+# アプリがまだ置かれていなければ起動しない（載せるスクリプト M1-10 が置く）
+ConditionPathExists=/opt/booktracker/app/config.ru
+
+[Service]
+Type=simple
+# 管理者（root）ではなく、このアプリ専用の利用者で動かす
+User=booktracker
+Group=booktracker
+# DB の接続先など（秘密情報以外）。載せるスクリプト（M1-10）が書く
+EnvironmentFile=/etc/booktracker/app.env
+# 秘密情報をパラメータストアから読んでから、Rails を起動する（run.sh）
+ExecStart=/opt/booktracker/run.sh
+# Rails は記録を標準出力に書く（config/environments/production.rb）。
+# それをファイルに足していき、CloudWatch エージェントがそのファイルを CloudWatch Logs に送る
+StandardOutput=append:/var/log/booktracker/rails.log
+StandardError=append:/var/log/booktracker/rails.log
+# 落ちたら 5 秒後に自動で起動し直す
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

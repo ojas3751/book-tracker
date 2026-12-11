@@ -1,0 +1,57 @@
+#!/bin/bash
+# =============================================================================
+# EC2 を作った直後に1回だけ実行される手順（ユーザーデータ）
+# =============================================================================
+#
+# ec2.tf の templatefile で組み立てる。nginx.conf などの中身は、同じフォルダのファイルから入る。
+# アプリそのもの（Rails と画面のファイル）は、ここでは入れない。
+# 載せるスクリプト（M1-10）が、S3 から取ってきて入れる。
+set -euxo pipefail
+
+# --- 1. 必要なソフトを入れる ---------------------------------------------------
+#   ruby4.0                  Rails を動かす（要件定義書 7.4。bundle コマンドも入る）
+#   nginx                    画面を配り、/api/ を Rails に中継する
+#   amazon-cloudwatch-agent  エラーの記録を CloudWatch Logs に送る（7.6）
+#   tar                      アプリを広げる（Amazon Linux 2023 には最初から入っているが、確実にするため）
+# DB の退避と復元に使う道具は、M1-10 で決めて足す
+dnf install -y ruby4.0 nginx amazon-cloudwatch-agent tar
+
+# --- 2. スワップ（ディスクの一部をメモリの代わりにする）を 1GB 作る ------------
+# メモリ（1GB）が足りなくなったときに、Rails が強制終了されないための保険。
+fallocate -l 1G /swapfile
+chmod 600 /swapfile
+mkswap /swapfile
+swapon /swapfile
+echo '/swapfile none swap defaults 0 0' >> /etc/fstab
+
+# --- 3. Rails の利用者と置き場所 -----------------------------------------------
+useradd --system --no-create-home --shell /sbin/nologin booktracker
+mkdir -p /opt/booktracker/app /etc/booktracker /usr/share/nginx/booktracker /var/log/booktracker
+# 記録のファイルは systemd が作る。CloudWatch エージェント（cwagent という利用者で動く）が読めるよう、
+# フォルダは誰でも読める形にしておく
+chmod 755 /var/log/booktracker
+
+cat > /opt/booktracker/run.sh <<'BOOKTRACKER_EOF'
+${api_run}
+BOOKTRACKER_EOF
+chmod 755 /opt/booktracker/run.sh
+
+cat > /etc/systemd/system/booktracker-api.service <<'BOOKTRACKER_EOF'
+${api_unit}
+BOOKTRACKER_EOF
+systemctl daemon-reload
+systemctl enable booktracker-api
+
+# --- 4. nginx ------------------------------------------------------------------
+cat > /etc/nginx/nginx.conf <<'BOOKTRACKER_EOF'
+${nginx_conf}
+BOOKTRACKER_EOF
+nginx -t
+systemctl enable --now nginx
+
+# --- 5. エラーの記録を CloudWatch Logs に送る ----------------------------------
+cat > /opt/aws/amazon-cloudwatch-agent/etc/booktracker.json <<'BOOKTRACKER_EOF'
+${cw_config}
+BOOKTRACKER_EOF
+/opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl \
+  -a fetch-config -m ec2 -s -c file:/opt/aws/amazon-cloudwatch-agent/etc/booktracker.json

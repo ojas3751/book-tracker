@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "deny": [
+      "PowerShell(terraform apply:*)",
+      "PowerShell(terraform destroy:*)",
+      "Read(~/.aws/**)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pwsh",
+            "args": ["-NoProfile", "-File", "${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-aws.ps1"]
+          }
+        ]
+      }
+    ]
+  }
+}

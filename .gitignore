@@ -11,5 +11,15 @@ Thumbs.db
 Desktop.ini
 .DS_Store
 
+# Terraform（AWS の設計図）
+# state には DB のパスワードなどがそのまま書かれる。tfvars には自宅の IP を書く。
+# .terraform.lock.hcl（部品の版の記録）はコミットする
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+*.tfplan
+
 # Claude Code の個人設定
 .claude/settings.local.json

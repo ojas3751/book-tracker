@@ -35,11 +35,11 @@ AWS のアカウントと、費用の安全装置（予算の通知、夜間の�
 | [variables.tf](variables.tf) | 外から渡す値の一覧（自分の IP、サーバーの種類、MySQL の版など） | — |
 | [network.tf](network.tf) | VPC・パブリックサブネット・インターネットゲートウェイ・経路の表、RDS 用のプライベートサブネット 2つ | 無料 |
 | [security.tf](security.tf) | セキュリティグループ（EC2 は自分の IP からの HTTP だけ、RDS は EC2 からの 3306 だけ） | 無料 |
-| [iam.tf](iam.tf) | EC2 に持たせる権限（Session Manager で入る、パラメータストアの `/booktracker/` の下を読む） | 無料 |
+| [iam.tf](iam.tf) | EC2 に持たせる権限（Session Manager で入る、パラメータストアの `/booktracker/` の下を読む。それ以外のパラメータを読むことは明示して禁止） | 無料 |
 | [persistent.tf](persistent.tf) | `infra/persistent` の名前を読む。S3 への近道、EC2 に S3 と CloudWatch Logs を使う権限 | 無料 |
 | [ec2.tf](ec2.tf) | EC2 `t3.micro`・ディスク 8GB。OS は [.amazon-linux-version](../.amazon-linux-version) に書いた版の Amazon Linux 2023 | **動かしている間だけかかる** |
 | [rds.tf](rds.tf) | RDS `db.t3.micro`（MySQL 9.7.4・gp3 20GB）、DB のパスワードとその置き場（パラメータストア） | **動かしている間だけかかる** |
-| [ec2-setup/](ec2-setup/) | EC2 を作った直後の手順（ユーザーデータ）：Ruby・nginx・CloudWatch エージェントを入れる、スワップ 1GB、nginx の設定、Rails を動かす systemd の設定、エラーの記録の送り方 | — |
+| [ec2-setup/](ec2-setup/) | EC2 を作った直後の手順（ユーザーデータ）：Ruby・nginx・CloudWatch エージェント・aws コマンドを入れる、スワップ 1GB、nginx の設定、Rails を動かす systemd の設定、エラーの記録の送り方 | — |
 | [alarm.tf](alarm.tf) | 1時間ほぼ何もしていなければ EC2 を終了するアラーム | 無料枠の範囲 |
 | [outputs.tf](outputs.tf) | 作った後に表示する値（URL、サーバーに入るコマンド、載せるスクリプトが使う名前） | — |
 

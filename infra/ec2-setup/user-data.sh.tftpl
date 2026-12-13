@@ -12,9 +12,10 @@ set -euxo pipefail
 #   ruby4.0                  Rails を動かす（要件定義書 7.4。bundle コマンドも入る）
 #   nginx                    画面を配り、/api/ を Rails に中継する
 #   amazon-cloudwatch-agent  エラーの記録を CloudWatch Logs に送る（7.6）
+#   awscli-2                 aws コマンド。run.sh が秘密情報を読むのに使う（EC2 用のイメージには最初から入っているはずだが、確実にするため）
 #   tar                      アプリを広げる（Amazon Linux 2023 には最初から入っているが、確実にするため）
 # DB の退避と復元に使う道具は、M1-10 で決めて足す
-dnf install -y ruby4.0 nginx amazon-cloudwatch-agent tar
+dnf install -y ruby4.0 nginx amazon-cloudwatch-agent awscli-2 tar
 
 # --- 2. スワップ（ディスクの一部をメモリの代わりにする）を 1GB 作る ------------
 # メモリ（1GB）が足りなくなったときに、Rails が強制終了されないための保険。

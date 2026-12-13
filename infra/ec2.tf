@@ -69,6 +69,15 @@ resource "aws_instance" "web" {
   # ユーザーデータを書き換えたら、サーバーを作り直す（作った直後にしか実行されないため）。
   user_data_replace_on_change = true
 
+  # 外への通り道ができてから EC2 を作る。ユーザーデータは起動してすぐにソフトをダウンロードするので、
+  # 通り道が無かったり、途中で切り替わったりすると、そこで止まる（1回しか実行されない）。
+  # 書かないと、Terraform はこれらと EC2 を同時に作り始める。
+  depends_on = [
+    aws_route_table_association.public,
+    aws_vpc_security_group_egress_rule.all_out,
+    aws_vpc_endpoint.s3,
+  ]
+
   tags = {
     Name = "${var.name_prefix}-web"
   }

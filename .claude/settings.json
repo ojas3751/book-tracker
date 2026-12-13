@@ -3,7 +3,10 @@
     "deny": [
       "PowerShell(terraform apply:*)",
       "PowerShell(terraform destroy:*)",
-      "Read(~/.aws/**)"
+      "Read(~/.aws/**)",
+      "Read(infra/**/*.tfstate)",
+      "Read(infra/**/*.tfstate.*)",
+      "Read(infra/**/*.tfvars)"
     ]
   },
   "hooks": {

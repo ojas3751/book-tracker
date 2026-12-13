@@ -21,6 +21,7 @@ variable "name_prefix" {
 variable "my_ip_cidr" {
   description = "アクセスを許可する自分の IP アドレス。末尾に /32 を付ける（例: 203.0.113.10/32）"
   type        = string
+  sensitive   = true # 自宅の IP が plan や apply の画面に出ないようにする
 
   # 書き間違いを apply の前に見つけるための検査。
   # /32 は「この IP アドレス1つだけ」という意味。/0 などにすると世界中に開いてしまう。

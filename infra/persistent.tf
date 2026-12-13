@@ -79,7 +79,7 @@ resource "aws_iam_role_policy" "bucket" {
       },
       {
         # backups/ と artifacts/ の中にファイルがあるかを調べる
-        # （これが無いと、ファイルが無いときに「無い」ではなく「権限が無い」と返ってくる）
+        # ファイルを名指しで取り出して無かったときに、「無い」と「権限が無い」のどちらが返るかは未確認（M1-10 で確かめる）
         Effect   = "Allow"
         Action   = "s3:ListBucket"
         Resource = local.bucket_arn

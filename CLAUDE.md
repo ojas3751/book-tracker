@@ -79,7 +79,8 @@ AWS のアカウントは、ほかのアプリと共用している（要件定�
 
 - Claude が実行してよいのは `terraform fmt`・`validate`・`plan` と、AWS の読み取りだけ。プロファイルは読み取り専用の `booktracker-readonly` を使う（`$env:AWS_PROFILE='booktracker-readonly'`）
 - `terraform apply`・`destroy` など AWS の実物を変える操作は、ユーザーが行う。必要なときは打つコマンドを伝えて止まる（`.claude/hooks/guard-aws.ps1` でも止める）
-- フックは、読み取りと `fmt`・`validate`・`plan` などだけを通し、ほかは止める。コマンドの文字で判定するので、コミットや PR の文章に止める対象の語があっても止まる。そのときは文章をファイルに書いて渡す（`git commit -F`、`gh pr edit --body-file`）
+- フックは、一覧にある読み取りと `fmt`・`validate`・`plan` などだけを通し、ほかは止める。検索の語やコミット・PR の文章に `terraform` や `aws` が入っているだけなら止めないが、state などのファイル名や `--profile` は文章の中でも止まる。そのときは文章をファイルに書いて渡す（`git commit -F`、`gh pr edit --body-file`）
+- `infra/` の中を検索するときは `rg` を使う（`.gitignore` に書いた state を読まない）。フォルダをまとめて `Select-String` や `Get-Content` に渡すと、state の中身が表示されうるので、フックが止める
 - `.tf` の `provider` にプロファイルを書かない。書くと plan が書き込みのできる鍵で動いてしまう
 - `terraform.tfstate` と `terraform.tfvars` は秘密情報（DB のパスワード、自宅の IP）を含みうるので読まない
 - `infra/` の plan は `infra/persistent/` を apply したあとでないと通らない。apply する前に確かめたいときは、`infra/` を作業用のフォルダに写し、仮の値の state を置いて plan する（リポジトリの `infra/persistent/` には置かない）

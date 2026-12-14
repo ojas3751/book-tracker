@@ -6,7 +6,9 @@
       "Read(~/.aws/**)",
       "Read(infra/**/*.tfstate)",
       "Read(infra/**/*.tfstate.*)",
-      "Read(infra/**/*.tfvars)"
+      "Read(infra/**/*.tfvars)",
+      "Read(infra/**/*.tfvars.json)",
+      "Read(infra/**/*.tfplan)"
     ]
   },
   "hooks": {

@@ -91,7 +91,7 @@ AWS に作るものの名前は `booktracker-` で始める（パラメータス
 Copy-Item infra/terraform.tfvars.example infra/terraform.tfvars
 ```
 
-`terraform.tfvars` は `.gitignore` に入っているので、コミットされない。**家の IP は変わることがある。** ページが開けなくなったら、調べ直して書き換え、apply し直す。
+`terraform.tfvars` は `.gitignore` に入っているので、コミットされない。**家の IP は変わることがある。** ページが開けなくなったら、調べ直して書き換え、apply し直す。IP は画面に出ないようにしてあるので、apply の一覧には `(sensitive value)` とだけ出る。
 
 ### 2. 準備（init）
 

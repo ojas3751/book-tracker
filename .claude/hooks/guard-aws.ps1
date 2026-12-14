@@ -320,7 +320,7 @@ $reasonState = @'
 
 state には DB のパスワードや Rails の秘密の鍵が、tfvars には自宅の IP が、平文で入っています。
 何が作られているかは terraform state list で見られます。
-infra の中を検索したいときは、rg（.gitignore に書いたファイルを読まない）を、--no-ignore や -u を付けずに使うか、
+infra の中を検索したいときは、Grep ツールか git grep（.gitignore に書いたファイルを読まない）を使うか、
 -Filter *.tf のように対象のファイルを絞ってください。
 '@
 $stateFiles = 'terraform.tfstate', 'terraform.tfstate.backup', 'terraform.tfvars'

@@ -80,7 +80,7 @@ AWS のアカウントは、ほかのアプリと共用している（要件定�
 - Claude が実行してよいのは `terraform fmt`・`validate`・`plan` と、AWS の読み取りだけ。プロファイルは読み取り専用の `booktracker-readonly` を使う（`$env:AWS_PROFILE='booktracker-readonly'`）
 - `terraform apply`・`destroy` など AWS の実物を変える操作は、ユーザーが行う。必要なときは打つコマンドを伝えて止まる（`.claude/hooks/guard-aws.ps1` でも止める）
 - フックは、一覧にある読み取りと `fmt`・`validate`・`plan` などだけを通し、ほかは止める。検索の語やコミット・PR の文章に `terraform` や `aws` が入っているだけなら止めないが、state などのファイル名や `--profile` は文章の中でも止まる。そのときは文章をファイルに書いて渡す（`git commit -F`、`gh pr edit --body-file`）
-- `infra/` の中を検索するときは Grep ツールか `git grep` を使う（`.gitignore` に書いた state を読まない）。`infra/` やそれを含むフォルダをまとめて `Select-String` や `Get-Content` に渡すと（一覧を変数に入れてから渡す、`infra/` に移ってから `*` で渡す、も同じ）、state の中身が表示されうるので、フックが止める。`git grep --no-index` や `rg -uu` も `.gitignore` を無視するので止める
+- `infra/` の中を検索するときは Grep ツールか `git grep` を使う（`.gitignore` に書いた state を読まない）。`infra/` やそれを含むフォルダをまとめて `Select-String` や `Get-Content` に渡すと（一覧を変数に入れてから渡す、`infra/` に移ってから `*` で渡す、も同じ）、state の中身が表示されうるので、フックが止める。`git grep --no-index` や `rg -uu` も `.gitignore` を無視するので止める。ただし、読む書き方は無数にあり、すべては止められない。フックが止めなくても、state や `~/.aws` に届く読み方はしない
 - フックが起動できない・時間切れになったときも止まるように、`.claude/settings.json` に `onFailure: block` を付けている。Claude Code 2.1.295 以降で効く（古い版では、そのときだけ素通りする）
 - `.tf` の `provider` にプロファイルを書かない。書くと plan が書き込みのできる鍵で動いてしまう
 - `terraform.tfstate` と `terraform.tfvars` は秘密情報（DB のパスワード、自宅の IP）を含みうるので読まない

@@ -23,11 +23,14 @@
 # - 別のスクリプトのファイルに書いて、それを実行する
 # - aws コマンドを使わずに AWS を操作する（Python の部品や、AWS の PowerShell 用の部品など）
 # - 秘密情報の入ったファイルを、別の場所に移してから読む
+# - 秘密情報の入ったファイルの一覧を、自作の関数や、このフックの知らないコマンドに渡して読む
 #
 # Claude Code の PreToolUse フックとして呼ばれる。
 #   exit 0 -> そのまま実行を許可
 #   exit 2 -> 実行をブロックし、stderr の内容を Claude に返す
 # 途中でエラーになったときも、素通りさせずに exit 2 で止める（下の trap）。
+# このスクリプトが起動できない・時間切れになるときは、settings.json の onFailure: block で止める
+# （Claude Code 2.1.295 以降。それより古い版では、そのときだけ素通りする）。
 
 $ErrorActionPreference = 'Stop'
 
@@ -55,10 +58,12 @@ $raw = $raw.Trim().TrimStart([char]0xFEFF).Trim()
 
 $command = $null
 $toolName = ''
+$cwd = ''
 try {
     $payload = $raw | ConvertFrom-Json
     $command = [string]$payload.tool_input.command
     $toolName = [string]$payload.tool_name
+    $cwd = [string]$payload.cwd
 } catch {
     $command = $raw
 }
@@ -75,13 +80,19 @@ $tfAllowed = 'fmt', 'validate', 'plan', 'init', 'version', 'providers', 'graph',
 
 # サービスごとの、通してよい操作（正規表現）。読み取りで、パスワードや鍵などの値を返さないものだけを並べる。
 # 例：lambda の list-functions と get-function-configuration は環境変数の値を、s3api の get-object はファイルの中身を返すので、入れない
+# ec2 の describe-* のうち、起動時のスクリプト（user data）、VPN の設定、署名付きの URL などを返しうるものは除く。
+# ssm は、実行したコマンドの引数や出力を返すもの（list-commands など）が多いので、describe-* とまとめずに1つずつ並べる
+$ec2Excluded = 'instance-attribute|launch-template-versions|spot-instance-requests|spot-fleet-requests|vpn-connections|' +
+    'bundle-tasks|conversion-tasks|verified-access-trust-providers'
 $awsAllowed = @{
     'sts'            = 'get-caller-identity'
     'configure'      = 'list|list-profiles'
-    'ec2'            = '(?!describe-instance-attribute$|describe-launch-template-versions$)describe-[\w-]+'
+    'ec2'            = "(?!describe-(?:$ec2Excluded)$)describe-[\w-]+"
     'rds'            = 'describe-[\w-]+'
     'iam'            = '(get|list|simulate)-[\w-]+'
-    'ssm'            = 'describe-[\w-]+|list-[\w-]+|get-parameters?|get-parameters-by-path|get-parameter-history|get-connection-status'
+    'ssm'            = 'describe-(parameters|instance-information|instance-properties|sessions|document)|' +
+        'list-(documents|document-versions|tags-for-resource)|' +
+        'get-parameters?|get-parameters-by-path|get-parameter-history|get-connection-status'
     's3'             = 'ls'
     's3api'          = 'list-[\w-]+|head-[\w-]+|get-bucket-[\w-]+|get-public-access-block'
     'logs'           = 'describe-[\w-]+|list-[\w-]+|filter-log-events|get-log-events|get-query-results|start-query|tail'
@@ -140,8 +151,10 @@ $reasonAws = @'
 '@
 
 function Assert-Aws([string[]]$words) {
-    # AWS のコマンドは --prof のような略し方も受け付ける。略したプロファイルの指定は、中身によらず止める
-    if (@($words -match '^--pr(o(f(i(l)?)?)?)?(=|$)').Count) {
+    $words = @($words | Where-Object { $_ -ne '--%' })
+
+    # AWS のコマンドは --p や --prof のような略し方も受け付ける。略したプロファイルの指定は、中身によらず止める
+    if (@($words -match '^--p(r(o(f(i(l)?)?)?)?)?(=|$)').Count) {
         Deny "[ブロック] プロファイルの指定は、略さずに --profile $readonlyProfile と書いてください。"
     }
 
@@ -163,7 +176,7 @@ function Assert-Aws([string[]]$words) {
 
     # パラメータの値の復号。--with-d のような略し方、JSON での指定、変数での指定も止める
     if ($service -eq 'ssm' -and $op -like 'get-parameter*' -and
-        (@($words -match '^--(w|cli-i)').Count -or @($rest -match '^[$@(]').Count)) {
+        (@($words -match '^--(w|cli-i)').Count -or @($rest -match '^[$@(%]').Count)) {
         Deny @'
 [ブロック] 秘密の値を表示する操作は、AI には実行させません。
 
@@ -218,8 +231,14 @@ function Get-LeafName([string]$name) { ($name -split '[\\/]')[-1] -replace '\.(e
 
 # 引数を、引用符を外した言葉にする。かっこや配列は、中の言葉に分ける
 function Get-AstWords($elements) {
+    $verbatim = $false
     foreach ($e in $elements) {
-        if ($e -is [Management.Automation.Language.StringConstantExpressionAst] -or
+        if ($verbatim) {
+            # --% の後ろは、行の終わりまでが1つの文字としてそのまま渡されるので、ここで言葉に分ける
+            $e.Extent.Text -replace '["'']', '' -split '\s+' | Where-Object { $_ }
+        } elseif ($e.Extent.Text -eq '--%') {
+            $verbatim = $true
+        } elseif ($e -is [Management.Automation.Language.StringConstantExpressionAst] -or
             $e -is [Management.Automation.Language.ExpandableStringExpressionAst]) {
             $e.Value
         } elseif ($e -is [Management.Automation.Language.CommandParameterAst] -or
@@ -352,52 +371,276 @@ foreach ($path in ($plain -split '[\s"''`;|&(),=]+')) {
     }
 }
 
-# フォルダをまとめて読む形。state のある infra か、それを含む場所（リポジトリの全体、ホーム）が対象のとき
-$notRoot = '^(?!(\.|\./|\.\\|\*|~|~[\\/]|\$HOME|\$PWD|.*book-tracker[\\/]?)$)'
-function Test-CoversState([string[]]$paths) {
-    if ($paths.Count -eq 0) { return $true }
+# --- 秘密情報の入ったファイルを、フォルダごとまとめて読む形 --------------------
+# パスを今のフォルダからの完全なパスに直し、秘密情報の入ったファイルに届くかどうかで調べる。
+# 一覧を変数に入れてから読む形は、その変数をたどって調べる（$tainted）。
+$repoRoot = Split-Path (Split-Path $PSScriptRoot)
+$homeDir = [Environment]::GetFolderPath('UserProfile')
+$secretFiles = @(
+    foreach ($dir in 'infra', 'infra/persistent') { foreach ($file in $stateFiles) { "$repoRoot/$dir/$file" } }
+    "$homeDir/.aws/credentials"
+    "$homeDir/.aws/config"
+) -replace '\\', '/'
+
+$homeVariable = '^(~|\$HOME|\$\{HOME\}|\$env:USERPROFILE|\$\{env:USERPROFILE\}|\$env:HOME)(?=$|[\\/])'
+$repoVariable = '^(\$env:CLAUDE_PROJECT_DIR|\$\{?CLAUDE_PROJECT_DIR\}?)(?=$|[\\/])'
+
+# パスを、完全なパスの部分（C: / Users / …）に分ける。中身の分からない変数で始まるものは、空を返す
+function Resolve-PathParts([string]$path, [string]$base) {
+    if ($path -match '^\$\{?(\w+)\}?(?=$|[\\/])' -and $script:constants.ContainsKey($Matches[1])) {
+        $path = $script:constants[$Matches[1]] + $path.Substring($Matches[0].Length)
+    }
+    if ($path -match $homeVariable) { $path = $homeDir + $path.Substring($Matches[0].Length) }
+    elseif ($path -match $repoVariable) { $path = $repoRoot + $path.Substring($Matches[0].Length) }
+    elseif ($path -match '^\$\{?PWD\}?(?=$|[\\/])') { $path = $base + $path.Substring($Matches[0].Length) }
+    if ($path -match '\$') {
+        # $repo/infra のように、後ろが infra なら、このリポジトリの infra とみなす
+        if ($path -notmatch '[\\/](infra(?:[\\/].*)?)$') { return }
+        $path = "$repoRoot/$($Matches[1])"
+    }
+    $path = $path -replace '^/(?:mnt/)?([a-zA-Z])(?=/|$)', '$1:'
+    if ($path -notmatch '^([a-zA-Z]:|[\\/])') { $path = "$base/$path" }
+
+    $parts = [Collections.Generic.List[string]]::new()
+    foreach ($part in ($path -split '[\\/]+')) {
+        if ($part -eq '..') { if ($parts.Count -gt 1) { $parts.RemoveAt($parts.Count - 1) } }
+        elseif ($part -and $part -ne '.') { $parts.Add($part) }
+    }
+    $parts
+}
+
+# $path から下に $depth 段までたどると、秘密情報の入ったファイルに届くか（0 は、そのファイル自身を指すときだけ）
+function Test-Reach([string]$path, [string]$base, [int]$depth) {
+    $parts = @(Resolve-PathParts $path $base)
+    if (-not $parts.Count) { return $false }
+    foreach ($file in $secretFiles) {
+        $target = @($file -split '/')
+        $below = $target.Count - $parts.Count
+        if ($below -lt 0 -or $below -gt $depth) { continue }
+        $hit = $true
+        for ($i = 0; $i -lt $parts.Count -and $hit; $i++) {
+            $hit = $target[$i] -eq $parts[$i] -or (Test-Wildcard $parts[$i] @($target[$i]))
+        }
+        if ($hit) { return $true }
+    }
+    return $false
+}
+function Test-AnyReach([string[]]$paths, [string]$base, [int]$depth) {
+    if (-not $paths.Count) { $paths = @('.') }
+    return [bool]@($paths | Where-Object { Test-Reach $_ $base $depth }).Count
+}
+
+# 絞り込み（-Filter など）が、state などに当たらない名前だけになっているか
+function Test-Narrowed([string[]]$filters) {
+    $filters.Count -and -not @($filters | Where-Object { $_ -in $stateFiles -or (Test-Wildcard $_ $stateFiles) }).Count
+}
+
+$valueParams = '^-(Pattern|Filter|Include|Exclude|Depth|Encoding|Context|Property|First|Last|TotalCount|Tail|ErrorAction|ea)$'
+# コマンドの引数を、対象のパスと絞り込みに分ける
+function Get-Target($call) {
+    $paths = @(); $filters = @(); $previous = ''
+    foreach ($e in @($call.CommandElements | Select-Object -Skip 1)) {
+        $value = $e
+        if ($e -is [Management.Automation.Language.CommandParameterAst]) {
+            $previous = "-$($e.ParameterName)"
+            if (-not $e.Argument) { continue }
+            $value = $e.Argument
+        }
+        $values = @(Get-AstWords @($value))
+        if ($previous -match '^-(Filter|Include)$') { $filters += $values }
+        elseif ($previous -notmatch $valueParams) { $paths += $values }
+        $previous = ''
+    }
+    @{ Paths = $paths; Filters = $filters }
+}
+
+# 検索のコマンドの対象。検索の語やオプションの値と区別するため、実在するパスだけを数える（無ければ、今のフォルダの全体が対象）
+function Select-ExistingPath([string[]]$paths, [string]$base) {
     foreach ($p in $paths) {
-        if ($p -notmatch $notRoot) { return $true }
-        if ($p -match '(^|[\\/])infra([\\/]|$)' -and $p -notmatch 'infra[\\/]+ec2-setup' -and $p -notmatch '\.(tf|md|hcl|example)$') { return $true }
+        if (-not $p -or $p -like '-*') { continue }
+        $full = @(Resolve-PathParts $p $base) -join '/'
+        if ($full -and (Test-Path -LiteralPath $full -ErrorAction SilentlyContinue)) { $p }
+    }
+}
+
+$readers = '^(Select-String|sls|findstr|[ef]?grep|Get-Content|gc|cat|type|more|less|head|tail|Format-Hex|fhx|strings|xxd|base64|awk|sed)$'
+$readMethods = '^(ReadAllText|ReadAllLines|ReadAllBytes|ReadLines|OpenText|OpenRead)$'
+
+# ファイルの中身を読むもの（コマンドか、.NET の ReadAllText など）か。find -exec cat や xargs cat も数える
+function Test-Reader($node) {
+    if ($node -is [Management.Automation.Language.InvokeMemberExpressionAst]) { return $node.Member.Extent.Text -match $readMethods }
+    if ($node -isnot [Management.Automation.Language.CommandAst]) { return $false }
+    $name = Get-LeafName ([string]$node.GetCommandName())
+    if ($name -match $readers) { return $true }
+    if ($name -notin 'find', 'xargs') { return $false }
+    return [bool]@(Get-AstWords @($node.CommandElements | Select-Object -Skip 1) | Where-Object { $_ -match $readers -or $_ -in 'sh', 'bash' }).Count
+}
+function Test-ContainsReader($node) { $null -ne $node.Find({ Test-Reader $args[0] }, $true) }
+
+# 秘密情報の入ったファイルを含む一覧を作るコマンドか
+function Test-Lister($call, [string]$base) {
+    $name = Get-LeafName ([string]$call.GetCommandName())
+    if ($name -in 'Get-ChildItem', 'gci', 'ls', 'dir', 'Get-Item', 'gi', 'Resolve-Path', 'rvpa') {
+        $target = Get-Target $call
+        if (Test-Narrowed $target.Filters) { return $false }
+        $recurse = @($call.CommandElements | Where-Object { $_.Extent.Text -match '^-(r|re|rec\w*|s|dep\w*)(:.*)?$' }).Count
+        $depth = if ($name -in 'Get-Item', 'gi', 'Resolve-Path', 'rvpa') { 0 } elseif ($recurse) { 99 } else { 1 }
+        return Test-AnyReach $target.Paths $base $depth
+    }
+    if ($name -eq 'find') {
+        $words = @(Get-AstWords @($call.CommandElements | Select-Object -Skip 1))
+        $paths = @(foreach ($w in $words) { if ($w -match '^[-!(]') { break }; $w })
+        $filters = @(for ($i = 0; $i -lt $words.Count - 1; $i++) { if ($words[$i] -match '^-i?name$') { $words[$i + 1] } })
+        return -not (Test-Narrowed $filters) -and (Test-AnyReach $paths $base 99)
     }
     return $false
 }
 
-$valueParams = '^-(Pattern|Filter|Include|Exclude|Depth|Encoding|Context|Property|First|Last|TotalCount|Tail|ErrorAction|ea)$'
-foreach ($pipe in @($ast.FindAll({ $args[0] -is [Management.Automation.Language.PipelineAst] }, $true))) {
-    $listing = $null
-    $reads = $pipe.Extent.Text -match '(?<![\w-])(Select-String|sls|findstr|grep|Get-Content|gc|cat|type|ReadAllText|ReadAllLines|OpenText)(?![\w-])'
-    foreach ($c in @($pipe.PipelineElements | Where-Object { $_ -is [Management.Automation.Language.CommandAst] })) {
+# その中に、秘密情報の入ったファイルの一覧を作るコマンドか、その一覧を入れた変数があるか
+function Test-Tainted($node) {
+    $null -ne $node.Find({
+        ($args[0] -is [Management.Automation.Language.CommandAst] -and $script:listers.Contains($args[0].Extent.StartOffset)) -or
+        ($args[0] -is [Management.Automation.Language.VariableExpressionAst] -and $script:tainted.Contains($args[0].VariablePath.UserPath))
+    }, $true)
+}
+function Add-Tainted($node) {
+    foreach ($v in $node.FindAll({ $args[0] -is [Management.Automation.Language.VariableExpressionAst] }, $true)) {
+        $null = $script:tainted.Add($v.VariablePath.UserPath)
+    }
+}
+
+# .gitignore を無視して検索する形（state まで読む）か。対象のパスが秘密情報に届くときだけ止める
+function Assert-Search($call, [string]$name, [string]$base) {
+    if ($name -notin 'rg', 'grep', 'findstr', 'git') { return }
+    $words = @(Get-AstWords @($call.CommandElements | Select-Object -Skip 1))
+    $sub = ''
+    if ($name -eq 'rg') {
+        $ignoreOff = @($words -cmatch '^(--no-ignore(-vcs|-dot)?|--unrestricted|-[a-zA-Z]*u[a-zA-Z]*)$').Count
+        # -g で名前を指定すると、.gitignore に書いたファイルでも検索される
+        for ($i = 0; $i -lt $words.Count; $i++) {
+            $glob = if ($words[$i] -cmatch '^(-g|--i?glob)$') { [string]$words[$i + 1] }
+                elseif ($words[$i] -cmatch '^(?:-g=?|--i?glob=)(.+)$') { $Matches[1] } else { '' }
+            if (-not $glob -or $glob.StartsWith('!')) { continue }
+            $leaf = ($glob -split '/')[-1]
+            $folder = if ($glob -match '^([^*?\[]+)/') { $Matches[1] } else { '.' }
+            if (($leaf -in $stateFiles -or (Test-Wildcard $leaf $stateFiles)) -and (Test-Reach $folder $base 99)) { $ignoreOff = 1 }
+        }
+        if (-not $ignoreOff) { return }
+    } elseif ($name -eq 'grep') {
+        if (-not @($words -cmatch '^(--recursive|--dereference-recursive|-[a-zA-Z]*[rR][a-zA-Z]*)$').Count) { return }
+    } elseif ($name -eq 'findstr') {
+        if (@($words -match '^/s$').Count) { Deny $reasonState }
+        return
+    } else {
+        for ($i = 0; $i -lt $words.Count -and -not $sub; $i++) {
+            if ($words[$i] -ceq '-C') { $i++; $base = @(Resolve-PathParts ([string]$words[$i]) $base) -join '/' }
+            elseif ($words[$i] -ceq '-c') { $i++ }
+            elseif ($words[$i] -notlike '-*') { $sub = $words[$i] }
+        }
+        $words = @($words | Select-Object -Skip $i)
+        if ($sub -notin 'grep', 'diff' -or -not @($words -match '^(--no-ind\w*|--no-exc[\w-]*)$').Count) { return }
+        $split = [Array]::IndexOf($words, '--')
+        if ($split -ge 0 -and $split -lt $words.Count - 1) {
+            # -- の後ろは対象のパス。ワイルドカードは / もまたぐので、最後の名前だけで調べる
+            foreach ($p in $words[($split + 1)..($words.Count - 1)]) {
+                $leaf = ($p -split '/')[-1]
+                if ($leaf -match '[*?\[]' ? (Test-Wildcard $leaf $stateFiles) : (Test-Reach $p $base 99)) { Deny $reasonState }
+            }
+            return
+        }
+    }
+
+    $searched = @(Select-ExistingPath $words $base)
+    if ($sub -eq 'diff' -and -not $searched.Count) { return }
+    if (Test-AnyReach $searched $base 99) { Deny $reasonState }
+}
+
+function Assert-NoBulkRead($ast, [string]$base, [int]$nest) {
+    $commands = @($ast.FindAll({ $args[0] -is [Management.Automation.Language.CommandAst] }, $true))
+    $assignments = @($ast.FindAll({ $args[0] -is [Management.Automation.Language.AssignmentStatementAst] }, $true))
+    $script:constants = @{}
+    $script:listers = [Collections.Generic.HashSet[int]]::new()
+    $script:tainted = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+
+    # $d = 'infra' のように、文字をそのまま入れた変数
+    foreach ($a in $assignments) {
+        if ($a.Left -is [Management.Automation.Language.VariableExpressionAst] -and
+            $a.Right -is [Management.Automation.Language.CommandExpressionAst] -and
+            $a.Right.Expression -is [Management.Automation.Language.StringConstantExpressionAst]) {
+            $script:constants[$a.Left.VariablePath.UserPath] = $a.Right.Expression.Value
+        }
+    }
+
+    # cd を追いながら、コマンドを順に調べる
+    $start = $base
+    foreach ($c in $commands) {
         $name = Get-LeafName ([string]$c.GetCommandName())
-        $elements = @($c.CommandElements | Select-Object -Skip 1)
-
-        # 対象のパスと、絞り込み（-Filter / -Include）を取り出す
-        $paths = @(); $filters = @(); $previous = ''
-        foreach ($e in $elements) {
-            if ($e -is [Management.Automation.Language.CommandParameterAst]) { $previous = $e.Extent.Text; continue }
-            $values = @(Get-AstWords @($e))
-            if ($previous -match '^-(Filter|Include)$') { $filters += $values }
-            elseif ($previous -notmatch $valueParams) { $paths += $values }
-            $previous = ''
+        if ($name -in 'Set-Location', 'sl', 'cd', 'chdir', 'Push-Location', 'pushd') {
+            $to = @(Get-Target $c).Paths
+            $moved = if ($to) { @(Resolve-PathParts ([string]@($to)[0]) $base) -join '/' }
+            if ($moved) { $base = $moved }
+        } elseif ($name -in 'Pop-Location', 'popd') {
+            $base = $start
         }
-        $narrowed = $filters.Count -and -not @($filters | Where-Object { $_ -in $stateFiles -or (Test-Wildcard $_ $stateFiles) }).Count
-        $flags = @($elements | ForEach-Object { $_.Extent.Text })
-        # rg や grep の対象。検索の語やオプションの値と区別するため、実在するパスだけを数える（無ければ全体が対象とみなす）
-        $searched = @($paths | Where-Object { $_ -and $_ -notlike '-*' -and (Test-Path -LiteralPath $_ -ErrorAction SilentlyContinue) })
-
-        if ($name -in 'Get-ChildItem', 'gci', 'ls', 'dir') {
-            $recurse = @($flags -match '^-(r|re|rec\w*|s|Depth)$').Count
-            $directInfra = @($paths -match '(^|[\\/])infra([\\/]persistent)?[\\/]?$').Count
-            if ($reads -and -not $narrowed -and ($recurse -or $directInfra) -and (Test-CoversState $paths)) { Deny $reasonState }
-        } elseif ($name -eq 'rg') {
-            $ignoreOff = @($flags -cmatch '^(--no-ignore(-vcs|-dot)?|--unrestricted|-[a-zA-Z]*u[a-zA-Z]*)$').Count
-            if ($ignoreOff -and (Test-CoversState $searched)) { Deny $reasonState }
-        } elseif ($name -eq 'grep') {
-            if (@($flags -cmatch '^(--recursive|--dereference-recursive|-[a-zA-Z]*[rR][a-zA-Z]*)$').Count -and
-                (Test-CoversState $searched)) { Deny $reasonState }
-        } elseif ($name -eq 'findstr') {
-            if (@($flags -match '^/s$').Count) { Deny $reasonState }
+        Assert-Search $c $name $base
+        if (Test-Lister $c $base) { $null = $script:listers.Add($c.Extent.StartOffset) }
+        # cat infra/* のように、読むコマンドに直接渡す形
+        if ($name -match $readers) {
+            $paths = @(Get-Target $c).Paths
+            if ($paths -and (Test-AnyReach $paths $base 0)) { Deny $reasonState }
         }
+    }
+
+    if ($script:listers.Count) {
+        # 一覧を入れた変数をたどる（変数から変数へ移すこともあるので、増えなくなるまで繰り返す）
+        $loops = @($ast.FindAll({ $args[0] -is [Management.Automation.Language.ForEachStatementAst] }, $true))
+        do {
+            $count = $script:tainted.Count
+            foreach ($a in $assignments) { if (Test-Tainted $a.Right) { Add-Tainted $a.Left } }
+            foreach ($l in $loops) { if (Test-Tainted $l.Condition) { Add-Tainted $l.Variable } }
+        } while ($script:tainted.Count -gt $count)
+
+        # 一覧を引数で受け取って読む形（find -exec cat のように、自分で一覧を作って読むものも含む）
+        foreach ($node in $ast.FindAll({ Test-Reader $args[0] }, $true)) { if (Test-Tainted $node) { Deny $reasonState } }
+        # 一覧を | や .ForEach({ }) で受け取って読む形
+        foreach ($pipe in $ast.FindAll({ $args[0] -is [Management.Automation.Language.PipelineAst] }, $true)) {
+            $fed = $false
+            foreach ($element in $pipe.PipelineElements) {
+                if ($fed -and (Test-ContainsReader $element)) { Deny $reasonState }
+                if (Test-Tainted $element) { $fed = $true }
+            }
+        }
+        foreach ($m in $ast.FindAll({ $args[0] -is [Management.Automation.Language.InvokeMemberExpressionAst] }, $true)) {
+            if ((Test-Tainted $m.Expression) -and @($m.Arguments | Where-Object { $_ -and (Test-ContainsReader $_) }).Count) { Deny $reasonState }
+        }
+    }
+
+    # pwsh -c "..." のように、別のシェルに渡す文字の中も同じように調べる
+    if ($nest -ge 3) { return }
+    foreach ($c in $commands) {
+        if ((Get-LeafName ([string]$c.GetCommandName())) -notmatch '^(pwsh|powershell|bash|sh|zsh|wsl|cmd|iex|Invoke-Expression)$') { continue }
+        foreach ($e in $c.CommandElements) {
+            if ($e -isnot [Management.Automation.Language.StringConstantExpressionAst] -and
+                $e -isnot [Management.Automation.Language.ExpandableStringExpressionAst]) { continue }
+            if ($e.Value -notmatch '\s') { continue }
+            $inner = [Management.Automation.Language.Parser]::ParseInput($e.Value, [ref]$null, [ref]$null)
+            Assert-NoBulkRead $inner $start ($nest + 1)
+        }
+    }
+}
+
+if (-not $cwd) { $cwd = (Get-Location).Path }
+$script:constants = @{}
+$cwd = @(Resolve-PathParts $cwd $repoRoot) -join '/'
+Assert-NoBulkRead $ast $cwd 0
+
+# bash の for や while は PowerShell の構文として読めないので、find で一覧を作って読む形を文字で調べる
+if ($parseErrors.Count -and $plain -match '(?<![\w-])(cat|[ef]?grep|head|tail|less|more|awk|sed|strings|xxd|base64)(?![\w-])') {
+    foreach ($m in [regex]::Matches($plain, '(?<![\w-])find((?:\s+[^\s;|&()<>]+)*)')) {
+        $words = @($m.Groups[1].Value -replace '["'']', '' -split '\s+' | Where-Object { $_ })
+        $paths = @(foreach ($w in $words) { if ($w -match '^[-!]') { break }; $w })
+        $filters = @(for ($i = 0; $i -lt $words.Count - 1; $i++) { if ($words[$i] -match '^-i?name$') { $words[$i + 1] } })
+        if (-not (Test-Narrowed $filters) -and (Test-AnyReach $paths $cwd 99)) { Deny $reasonState }
     }
 }
 

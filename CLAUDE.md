@@ -36,6 +36,10 @@ Issue と PR には **種類を1つ**、**領域を1つ以上**付ける。
 | `frontend/` | 画面（Next.js）。静的なファイルとして書き出す |
 | `frontend/src/lib/api/` | API を呼ぶクライアントと、API の定義から作った型（`schema.d.ts`） |
 | `compose.yaml` | 手元の開発用の Docker の設定（Rails と MySQL） |
+| `infra/` | AWS の設計図（Terraform）。作業のたびに作って消すもの。使い方は `infra/README.md` |
+| `infra/persistent/` | AWS の設計図のうち、消さないもの（S3 バケット、エラーの記録の置き場、Rails の秘密の鍵） |
+| `.amazon-linux-version` | EC2 と、Rails の部品を組み立てる Docker が使う Amazon Linux の版。ここにだけ書く |
+| `.claude/hooks/guard-aws.ps1` | Claude に AWS の実物を変える操作をさせないフック（`.claude/settings.json` で使う） |
 
 ---
 
@@ -64,7 +68,23 @@ CI（`.github/workflows/ci.yml`）と同じものを手元で動かすときの�
 | --- | --- |
 | Rails | `docker compose exec api bin/ci`（RuboCop、安全性の検査、RSpec） |
 | 画面 | `frontend/` で `npm run lint`、`npm run typecheck`、`npm test`、`npm run build` |
+| AWS の設計図 | `terraform -chdir=infra fmt -check`、`terraform -chdir=infra validate`（`infra/persistent` も同じ）。初めてのときは `terraform -chdir=infra init`。CI には入っていない |
 | 画面を本物のブラウザで動かすテスト（E2E） | `frontend/` で `npm run e2e`（Playwright）。Docker の Rails を使い、`.env` の固定のユーザーでログインする。画面の開発サーバーが動いていなければ起動する。初めてのときは `npx playwright install chromium` でブラウザを入れる |
+
+---
+
+## AWS（Terraform）
+
+AWS のアカウントは、ほかのアプリと共用している（要件定義書 7.1）。
+
+- Claude が実行してよいのは `terraform fmt`・`validate`・`plan` と、AWS の読み取りだけ。プロファイルは読み取り専用の `booktracker-readonly` を使う（`$env:AWS_PROFILE='booktracker-readonly'`）
+- `terraform apply`・`destroy` など AWS の実物を変える操作は、ユーザーが行う。必要なときは打つコマンドを伝えて止まる（`.claude/hooks/guard-aws.ps1` でも止める）
+- フックは、一覧にある読み取りと `fmt`・`validate`・`plan` などだけを通し、ほかは止める。検索の語やコミット・PR の文章に `terraform` や `aws` が入っているだけなら止めないが、state などのファイル名や `--profile` は文章の中でも止まる。そのときは文章をファイルに書いて渡す（`git commit -F`、`gh pr edit --body-file`）
+- `infra/` の中を検索するときは Grep ツールか `git grep` を使う（`.gitignore` に書いた state を読まない）。`infra/` やそれを含むフォルダをまとめて `Select-String` や `Get-Content` に渡すと（一覧を変数に入れてから渡す、`infra/` に移ってから `*` で渡す、も同じ）、state の中身が表示されうるので、フックが止める。`git grep --no-index` や `rg -uu` も `.gitignore` を無視するので止める。ただし、読む書き方は無数にあり、すべては止められない。フックが止めなくても、state や `~/.aws` に届く読み方はしない
+- フックが起動できない・時間切れになったときも止まるように、`.claude/settings.json` に `onFailure: block` を付けている。Claude Code 2.1.295 以降で効く（古い版では、そのときだけ素通りする）
+- `.tf` の `provider` にプロファイルを書かない。書くと plan が書き込みのできる鍵で動いてしまう
+- `terraform.tfstate` と `terraform.tfvars` は秘密情報（DB のパスワード、自宅の IP）を含みうるので読まない
+- `infra/` の plan は `infra/persistent/` を apply したあとでないと通らない。apply する前に確かめたいときは、`infra/` を作業用のフォルダに写し、仮の値の state を置いて plan する（リポジトリの `infra/persistent/` には置かない）
 
 ---
 

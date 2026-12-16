@@ -1,0 +1,29 @@
+{
+  "permissions": {
+    "deny": [
+      "PowerShell(terraform apply:*)",
+      "PowerShell(terraform destroy:*)",
+      "Read(~/.aws/**)",
+      "Read(infra/**/*.tfstate)",
+      "Read(infra/**/*.tfstate.*)",
+      "Read(infra/**/*.tfvars)",
+      "Read(infra/**/*.tfvars.json)",
+      "Read(infra/**/*.tfplan)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pwsh",
+            "args": ["-NoProfile", "-File", "${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-aws.ps1"],
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -45,7 +45,7 @@ resource "aws_vpc_endpoint" "s3" {
 # EC2 に、S3 バケットの決まった場所だけを使う権限を持たせる
 # -----------------------------------------------------------------------------
 #
-#   backups/    読み書きする（DB の退避と復元。M1-10）
+#   backups/    読み書きする（DB の退避と復元。scripts/aws/remote/backup.sh、restore.sh）
 #   artifacts/  読むだけ（PC で組み立てたアプリを取り出す。置くのは PC の作業者ユーザー）
 #   covers/     まだ持たせない（表紙の画像。M7 で足す）
 #
@@ -79,7 +79,7 @@ resource "aws_iam_role_policy" "bucket" {
       },
       {
         # backups/ と artifacts/ の中にファイルがあるかを調べる
-        # ファイルを名指しで取り出して無かったときに、「無い」と「権限が無い」のどちらが返るかは未確認（M1-10 で確かめる）
+        # ファイルを名指しで取り出すと、無いときに「無い」ではなく「権限が無い」が返りうるので、あるかどうかはこの一覧で確かめる（scripts/aws/）
         Effect   = "Allow"
         Action   = "s3:ListBucket"
         Resource = local.bucket_arn

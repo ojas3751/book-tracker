@@ -6,14 +6,14 @@
 #   EC2 本体、ディスク（EBS）、自動で付くパブリック IPv4
 
 # Amazon Linux の版（リリースの番号）は、リポジトリ直下の .amazon-linux-version にだけ書く。
-# Rails の部品を組み立てる Docker（M1-10）も同じファイルを読むので、版がずれない（要件定義書 7.4）。
+# Rails の部品を組み立てる Docker（scripts/aws/build/）も同じファイルを読むので、版がずれない（要件定義書 7.4）。
 locals {
   amazon_linux_release = trimspace(file("${path.module}/../.amazon-linux-version"))
 }
 
 # サーバーの中身（OS）として、決めた版の Amazon Linux 2023 を探す。
 # data は「作る」のではなく「既にあるものを調べる」ためのブロック。
-# 版を固定するので、「いつも最新」にはならない。新しい版が出たかは、載せるスクリプト（M1-10）が知らせる。
+# 版を固定するので、「いつも最新」にはならない。新しい版が出たかは、載せるスクリプト（scripts/aws/lib.ps1）が知らせる。
 data "aws_ami" "al2023" {
   most_recent = true
   owners      = ["amazon"] # AWS 自身が公開しているものだけ
@@ -55,7 +55,7 @@ resource "aws_instance" "web" {
   # サーバーを作った直後に1回だけ実行される手順（ユーザーデータ）。
   # 中身は ec2-setup/user-data.sh.tftpl。Ruby・nginx・CloudWatch エージェントを入れ、
   # nginx、Rails の起動の仕組み、エラーの記録の送り方を設定する。
-  # アプリそのものは、載せるスクリプト（M1-10）が後から入れる。
+  # アプリそのものは、載せるスクリプト（scripts/aws/）が後から入れる。
   # templatefile は、テンプレートの ${...} の場所に、下の値（各ファイルの中身）を入れて1つにする。
   user_data = templatefile("${path.module}/ec2-setup/user-data.sh.tftpl", {
     nginx_conf = file("${path.module}/ec2-setup/nginx.conf")

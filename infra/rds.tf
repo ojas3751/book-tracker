@@ -9,7 +9,7 @@
 #   RDS 本体（db.t3.micro）、RDS のディスク（gp3 20GB）
 #
 # destroy すると、RDS もその中のデータも消える。そのため、作業の終わりは
-# S3 に退避してから destroy する（そのためのスクリプトは M1-10 で作る。terraform destroy を直接打たない）。
+# S3 に退避してから destroy する（scripts/aws/stop.ps1 を使う。terraform destroy を直接打たない）。
 #
 # 文字の扱い（文字コードと照合順序）は、RDS の既定のまま。MySQL 9.7 の既定（utf8mb4）は
 # 手元の Docker と同じで、日本語の比べ方を変えたい列は、マイグレーションで列ごとに指定している。
@@ -88,7 +88,7 @@ resource "aws_db_instance" "main" {
   # 1か所だけに置く。2か所（Multi-AZ）にすると、料金が2倍になる。
   multi_az = false
 
-  # 自動バックアップを使わない。データは自分で S3 に退避する（M1-10）。
+  # 自動バックアップを使わない。データは自分で S3 に退避する（scripts/aws/stop.ps1）。
   # 使わないほうが、作るのも早くなる。
   backup_retention_period  = 0
   delete_automated_backups = true

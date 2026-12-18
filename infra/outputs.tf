@@ -26,7 +26,7 @@ output "db_endpoint" {
   value       = aws_db_instance.main.address
 }
 
-# 以下は、載せるスクリプトと、退避・復元のスクリプト（M1-10）が読む値。
+# 以下は、載せるスクリプトと、退避・復元のスクリプト（scripts/aws/）が読む値。
 output "region" {
   description = "AWS のリージョン"
   value       = var.region
@@ -55,6 +55,18 @@ output "db_username" {
 output "db_password_parameter" {
   description = "DB のパスワードを置いているパラメータストアの名前（パスワードそのものではない）"
   value       = aws_ssm_parameter.db_password.name
+}
+
+# ログインの ID とパスワード。値はユーザーがパラメータストアに入れる（M1-11。infra/README.md）。
+# Terraform では作らない（作ると、値が state に平文で残るため）。ここでは名前だけを決めて渡す
+output "owner_login_id_parameter" {
+  description = "ログインの ID を置くパラメータストアの名前（ID そのものではない）"
+  value       = "/${var.name_prefix}/owner/login_id"
+}
+
+output "owner_password_parameter" {
+  description = "ログインのパスワードを置くパラメータストアの名前（パスワードそのものではない）"
+  value       = "/${var.name_prefix}/owner/password"
 }
 
 output "secret_key_base_parameter" {

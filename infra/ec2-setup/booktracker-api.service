@@ -12,7 +12,7 @@
 Description=booktracker API (Rails)
 After=network-online.target
 Wants=network-online.target
-# アプリがまだ置かれていなければ起動しない（載せるスクリプト M1-10 が置く）
+# アプリがまだ置かれていなければ起動しない（載せるスクリプト scripts/aws/remote/deploy.sh が置く）
 ConditionPathExists=/opt/booktracker/app/config.ru
 
 [Service]
@@ -20,7 +20,7 @@ Type=simple
 # 管理者（root）ではなく、このアプリ専用の利用者で動かす
 User=booktracker
 Group=booktracker
-# DB の接続先など（秘密情報以外）。載せるスクリプト（M1-10）が書く
+# DB の接続先など（秘密情報以外）。載せるスクリプト（scripts/aws/remote/deploy.sh）が書く
 EnvironmentFile=/etc/booktracker/app.env
 # 秘密情報をパラメータストアから読んでから、Rails を起動する（run.sh）
 ExecStart=/opt/booktracker/run.sh

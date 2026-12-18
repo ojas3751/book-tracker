@@ -19,6 +19,12 @@ test:
   <<: *default
   database: book_tracker_test
 
+# 本番（AWS）の接続先とパスワードは、EC2 の run.sh と /etc/booktracker/app.env が環境変数で渡す（infra/ec2-setup）。
+# RDS への接続は暗号化し、相手が本物の RDS かを証明書で確かめる（VERIFY_IDENTITY）。
+# 確かめに使う RDS の証明書の束（DB_SSL_CA）は、載せるスクリプトが EC2 に置く（scripts/aws/remote/deploy.sh）
 production:
   <<: *default
   database: <%= ENV.fetch("DB_NAME") { "book_tracker" } %>
+  ssl: true
+  ssl_mode: <%= ENV.fetch("DB_SSL_MODE") { "VERIFY_IDENTITY" } %>
+  ssl_ca: <%= ENV["DB_SSL_CA"] %>

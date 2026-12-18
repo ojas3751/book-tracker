@@ -346,6 +346,12 @@ state には DB のパスワードや Rails の秘密の鍵が、tfvars には�
 infra の中を検索したいときは、Grep ツールか git grep（.gitignore に書いたファイルを読まない）を使うか、
 -Filter *.tf のように対象のファイルを絞ってください。
 '@
+$reasonFindstr = @'
+[ブロック] findstr の /f: は、AI には実行させません。
+
+/f: は、調べるファイルの名前を一覧から読むので、Terraform の state などが入っていないかを調べられません。
+調べるファイルを直接書くか、Grep ツールか git grep を使ってください。
+'@
 $stateFiles = 'terraform.tfstate', 'terraform.tfstate.backup', 'terraform.tfvars'
 
 # ワイルドカードを使った名前が、$targets のどれかに当たるか
@@ -574,6 +580,25 @@ function Test-TextOutput($element) {
     return $name -eq 'Out-String'
 }
 
+# 名前の文字を | で受け取ったとき、文字のまま次に渡すか。
+# Get-Item や Resolve-Path のように、文字をファイルに戻す書き方はいろいろあって並べきれない。
+# そのため、文字のまま渡すと分かっているものだけを通し、ほかは、ファイルに戻ったとみなす
+function Test-KeepsText($element) {
+    if ($element -isnot [Management.Automation.Language.CommandAst]) { return $false }
+    $name = Get-LeafName ([string]$element.GetCommandName())
+    if ($name -match '^(findstr|[ef]?grep|rg|head|tail|awk|sed|cut|tr|uniq|Select-String|sls|Where-Object|where|\?|Sort-Object|sort|Get-Unique|gu|Out-String)$') { return $true }
+    if ($name -notmatch '^(ForEach-Object|foreach|%|Select-Object|select)$') { return $false }
+    # 中でコマンドを呼ぶ、型を変える、Path などの項目を作るものは、ファイルに戻しうる
+    foreach ($e in @($element.CommandElements | Select-Object -Skip 1)) {
+        if ($null -ne $e.Find({
+            $args[0] -is [Management.Automation.Language.CommandAst] -or
+            $args[0] -is [Management.Automation.Language.HashtableAst] -or
+            $args[0] -is [Management.Automation.Language.ConvertExpressionAst] -or
+            $args[0] -is [Management.Automation.Language.TypeExpressionAst] }, $true)) { return $false }
+    }
+    return $true
+}
+
 # 秘密情報の入ったファイルの一覧を | で受け取ったとき、その中身を読むか
 function Test-ReadsPiped($element, [bool]$isText, [bool]$isBash) {
     $name = if ($element -is [Management.Automation.Language.CommandAst]) { Get-LeafName ([string]$element.GetCommandName()) }
@@ -633,12 +658,27 @@ function Assert-Search($call, [string]$name, [string]$base) {
     } elseif ($name -eq 'grep') {
         if (-not @($words -cmatch '^(--recursive|--dereference-recursive|-[a-zA-Z]*[rR][a-zA-Z]*)$').Count) { return }
     } elseif ($name -eq 'findstr') {
-        # /s は /spin のようにほかのスイッチとつなげて書ける。対象は「フォルダ\名前」で、その名前を下のフォルダからも探す
-        if (-not @($words -match '^[/-][a-z]*s[a-z]*$').Count) { return }
+        # スイッチは /spin や /s/d:infra のようにつなげて書ける。Bash ツールでは //s と書くこともある
+        $words = @($words | ForEach-Object { "$_" -replace '["'']', '' -replace '^//', '/' })
+        $switches = @($words -match '^[/-]')
+        # /f: は、調べるファイルの名前を、別のファイルか、| で渡された一覧（/f:/）から読む。中身を調べられないので止める
+        if (@($switches -match '^[/-][a-z/-]*f:').Count) { Deny $reasonFindstr }
+        # /d: は、今のフォルダの代わりに探すフォルダ（; で区切って並べる）。/s が無くても効く
+        $folders = @(foreach ($s in $switches) { if ($s -match '^[/-][a-z/-]*d:(.+)$') { $Matches[1] -split ';' | Where-Object { $_ } } })
+        $recurse = @($switches -match '^[/-][a-z/-]*s[a-z/-]*(:|$)').Count
+        if (-not $recurse -and -not $folders.Count) { return }
+        # 場所の分からない /d: があるときは、今のフォルダも調べる
+        if (-not $folders.Count -or @($folders | Where-Object { -not (Resolve-Folder @($_) $base) }).Count) { $folders += '.' }
+        $depth = if ($recurse) { 99 } else { 1 }
+        # 対象は「フォルダ\名前」で、/s があれば、その名前を下のフォルダからも探す
         foreach ($w in $words) {
             if ($w -match '^[/-]') { continue }
-            $folder = if ($w -match '^(.*)[\\/]') { $Matches[1] } else { '.' }
-            if (Test-Reach $folder $base 99 @(($w -split '[\\/]')[-1])) { Deny $reasonState }
+            $below = if ($w -match '^(.*)[\\/]') { $Matches[1] } else { '.' }
+            $leaf = ($w -split '[\\/]')[-1]
+            foreach ($folder in $folders) {
+                $path = if ($below -match '^([a-z]:|[\\/~$])') { $below } elseif ($below -eq '.') { $folder } else { "$folder/$below" }
+                if (Test-Reach $path $base $depth @($leaf)) { Deny $reasonState }
+            }
         }
         return
     } else {
@@ -755,7 +795,7 @@ function Assert-NoBulkRead($ast, [string]$base, [int]$nest, $inherited, [bool]$i
             foreach ($element in $pipe.PipelineElements) {
                 if ($fed -and (Test-ReadsPiped $element $isText $isBash)) { Deny $reasonState }
                 if (Test-Tainted $element) { $fed = $true }
-                if ($fed -and (Test-TextOutput $element)) { $isText = $true }
+                if ($fed) { $isText = (Test-TextOutput $element) -or ($isText -and (Test-KeepsText $element)) }
             }
         }
         foreach ($m in $ast.FindAll({ $args[0] -is [Management.Automation.Language.InvokeMemberExpressionAst] }, $true)) {

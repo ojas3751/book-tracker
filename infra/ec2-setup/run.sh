@@ -6,7 +6,7 @@
 # 秘密情報を、起動するたびにパラメータストアから読む（要件定義書 7.4）。
 # ファイルには書かないので、ディスクにもログにも残らない。
 #
-# 秘密情報ではない値は /etc/booktracker/app.env から環境変数として来る（載せるスクリプト M1-10 が書く）:
+# 秘密情報ではない値は /etc/booktracker/app.env から環境変数として来る（載せるスクリプト scripts/aws/remote/deploy.sh が書く）:
 #   REGION                 AWS のリージョン
 #   DB_PASSWORD_PARAM      DB のパスワードを置いているパラメータの名前
 #   SECRET_KEY_BASE_PARAM  Rails の秘密の鍵を置いているパラメータの名前

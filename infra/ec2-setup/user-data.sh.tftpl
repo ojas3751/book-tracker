@@ -5,7 +5,7 @@
 #
 # ec2.tf の templatefile で組み立てる。nginx.conf などの中身は、同じフォルダのファイルから入る。
 # アプリそのもの（Rails と画面のファイル）は、ここでは入れない。
-# 載せるスクリプト（M1-10）が、S3 から取ってきて入れる。
+# 載せるスクリプト（scripts/aws/remote/deploy.sh）が、S3 から取ってきて入れる。
 set -euxo pipefail
 
 # --- 1. 必要なソフトを入れる ---------------------------------------------------
@@ -14,7 +14,7 @@ set -euxo pipefail
 #   amazon-cloudwatch-agent  エラーの記録を CloudWatch Logs に送る（7.6）
 #   awscli-2                 aws コマンド。run.sh が秘密情報を読むのに使う（EC2 用のイメージには最初から入っているはずだが、確実にするため）
 #   tar                      アプリを広げる（Amazon Linux 2023 には最初から入っているが、確実にするため）
-# DB の退避と復元に使う道具は、M1-10 で決めて足す
+# DB の退避と復元に使う道具（MySQL 公式の mysql と mysqldump）は、ここでは入れない。アプリと一緒に運ぶ（scripts/aws/build/）
 dnf install -y ruby4.0 nginx amazon-cloudwatch-agent awscli-2 tar
 
 # --- 2. スワップ（ディスクの一部をメモリの代わりにする）を 1GB 作る ------------

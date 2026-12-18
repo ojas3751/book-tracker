@@ -2,7 +2,7 @@
 
 このアプリを AWS の上で動かすための、**サーバーやネットワークの設計図**。Terraform という道具が、この設計図のとおりに AWS の上へ作ったり、消したりする。
 
-> **いまは M1-9（設計図を書いた）まで。** まだ AWS には何も作っていない。載せるスクリプト（作業の始めと終わり、DB の退避と復元、アプリの入れ替え）は M1-10、実際に AWS に置いて確かめるのは M1-11（[実装計画](../docs/implementation-plan.md) の 3.6.1）。構成を決めた理由は [要件定義書](../docs/requirements.md) の 7.4。
+> **いまは M1-10（設計図と、載せるスクリプトを書いた）まで。** まだ AWS には何も作っていない。実際に AWS に置いて確かめるのは M1-11（[実装計画](../docs/implementation-plan.md) の 3.6.1）。載せるスクリプトは [scripts/aws/](../scripts/aws/) にあり、使い方は下の「作業の始めと終わり」。構成を決めた理由は [要件定義書](../docs/requirements.md) の 7.4。
 
 AWS のアカウントと、費用の安全装置（予算の通知、夜間の停止など）は、ほかのアプリと共用している（要件定義書 7.1、7.4）。
 
@@ -68,7 +68,8 @@ AWS に作るものの名前は `booktracker-` で始める（パラメータス
 | --- | --- | --- |
 | `/booktracker/db/password` | DB のパスワード | `infra` の Terraform（作るたびに新しくなる） |
 | `/booktracker/rails/secret_key_base` | Rails の秘密の鍵 | `infra/persistent` の Terraform（一度だけ） |
-| `/booktracker/owner/...` | ログインの ID とパスワード | ユーザー（M1-11。名前は M1-10 で決める） |
+| `/booktracker/owner/login_id` | ログインの ID | ユーザー（下の「最初に1回だけやること」の 3） |
+| `/booktracker/owner/password` | ログインのパスワード（12文字以上） | ユーザー（同上） |
 | 楽天 API のキー | | M2 で決める |
 
 **DB のパスワードと Rails の秘密の鍵は、state ファイル（`terraform.tfstate`）にそのまま書かれる。** state を人に渡したり、貼り付けたりしない。
@@ -102,6 +103,13 @@ terraform -chdir=infra init
 
 AWS プロバイダをダウンロードする。AWS には何も作らない。
 
+### 3. スクリプトが使うプロファイルと、ログインの ID とパスワード
+
+（M1-11 で行う。細かい手順は、そのときに Claude が用意する）
+
+- 載せるスクリプト（`scripts/aws/`）は、書き込みのできる作業者の鍵を、`booktracker` という名前のプロファイルで使う。`aws configure --profile booktracker` で登録する。AI が使う読み取り専用のプロファイル（`booktracker-readonly`）とは別
+- ログインの ID とパスワードを、パラメータストアに暗号化して（SecureString）入れる。名前は上の表の `/booktracker/owner/login_id` と `/booktracker/owner/password`。Terraform では作らない（作ると、値が state に平文で残るため）。値は画面に出ないよう、ファイルなどから渡す
+
 ---
 
 ## 使い方
@@ -132,14 +140,55 @@ terraform -chdir=infra plan
 
 `apply` と `destroy` は、実行する内容の一覧を表示してから「本当に実行するか」を聞いてくる。一覧を読んでから `yes` と入力する。**一覧に「destroy」や「replace（作り直し）」が出ていたら、いったん止めて中身を確かめる。**
 
-作業の始めと終わりは、M1-10 で作るスクリプトを使う予定。`terraform destroy` を直接打つと、DB が S3 に退避されずに消える。
+作業の始めと終わりは、下の「作業の始めと終わり」のスクリプトを使う。`terraform destroy` を直接打つと、DB が S3 に退避されずに消える。
+
+---
+
+## 作業の始めと終わり（scripts/aws）
+
+コマンドは、リポジトリのいちばん上のフォルダで、人が打つ（AI は実行しない。apply・destroy と S3 への書き込みを含むため）。Docker（Docker Desktop）を起動しておく。
+
+| やりたいこと | コマンド | 中でしていること |
+| --- | --- | --- |
+| **作業を始める** | `pwsh scripts/aws/start.ps1` | apply → サーバーの準備を待つ → S3 にアプリが無ければ組み立てて置く → アプリのファイルを置く → DB が空なら S3 のバックアップから書き戻す → マイグレーション → ログインのユーザーを合わせる → 起動 |
+| 途中でアプリを入れ替える | `pwsh scripts/aws/deploy.ps1` | PC で組み立てる → S3 に置く → EC2 で入れ替える（サーバーと DB はそのまま）。AWS に何も無いときは、S3 に置くところまで |
+| **作業を終える** | `pwsh scripts/aws/stop.ps1` | Rails を止める → DB を S3 に退避して検査する → 成功したときだけ destroy |
+
+### 組み立て方
+
+- **Rails**：EC2 と同じ版の Amazon Linux の Docker（[scripts/aws/build/](../scripts/aws/build/)）の中で、本番で使う gem を組み立て、Rails のソースと一緒に固める。EC2 では広げて起動するだけ（要件定義書 7.4）
+- **画面**：PC で `npm run build` した静的なファイル（`frontend/out`）
+- **DB の退避と復元の道具**：RDS と同じ版の MySQL 公式の `mysql` と `mysqldump`。公式の Docker イメージ（`mysql:<variables.tf の db_engine_version>`）から取り出し、Rails と一緒に運ぶ。Amazon Linux の標準のパッケージには MariaDB のものしかなく、MySQL とは別の製品なので使わない
+- コミットしていない変更も含めて組み立てる（S3 の記録に `+dirty` と残る）。`.env` など Git から外したファイルは運ばない
+
+### 版のずれを防ぐ仕組み（要件定義書 7.4）
+
+- **組み立てるとき**：Amazon Linux の最新の版と、そこで入れられる Ruby の版を表示する。新しい版が出ていても止めない（上げるときは `.amazon-linux-version` を書き換え、EC2 も作り直す）
+- **EC2 で入れ替えるとき**：組み立てたときの Amazon Linux と Ruby の版を、EC2 の版と比べる。違えば入れ替えずに止める（`DEPLOY_VERSION_MISMATCH`）
+
+### DB の退避と書き戻し
+
+- S3 の `backups/latest.sql.gz`（中身）と `backups/latest.json`（表ごとの件数と、チェックサム）。最新と1つ前の2世代が残る（`infra/persistent/main.tf`）
+- **退避**（stop.ps1）：前回1件以上あった表が 0 件になっていたら、止めて確認を求める（書き戻しに失敗した空の DB を退避して、良いバックアップを押し出さないため）
+- **書き戻し**（start.ps1）：DB に表が1つでもあれば書き戻さない。取り出したファイルのチェックサムと、書き戻した後の表ごとの件数を確かめる。途中で失敗したら、作りかけの表を消して空に戻す（MySQL は表の作成を取り消せないため）
+- **マイグレーションの前の写し**（deploy.ps1）：DB の形を変えるときは、直前に DB の写しを EC2 の `/var/lib/booktracker/before-migrate.sql.gz` に取る。マイグレーションが途中で失敗したら、Session Manager で EC2 に入り、DB の表をすべて消してから、この写しを `mysql` で書き戻す（細かい手順は、必要になったときに Claude が用意する）。写しは次のマイグレーションで上書きされ、EC2 を消すと一緒に消える
+
+### RDS への接続
+
+暗号化し、相手が本物の RDS かを証明書で確かめる（`VERIFY_IDENTITY`）。確かめに使う RDS の証明書の束は、載せるスクリプトが AWS の公式の配布元（`truststore.pki.rds.amazonaws.com`）から取って、EC2 の `/etc/booktracker/rds-ca.pem` に置く。Rails（`backend/config/database.yml`）と、退避の道具の両方で使う。
+
+### まだ確かめていないこと（M1-11 で確かめる）
+
+- 実際の AWS の上で、3つのスクリプトが通ること（ここまでは、EC2 と同じ版の Amazon Linux の Docker の中で、S3 とパラメータストアを偽物に置き換えて確かめた）
+- RDS の証明書で `VERIFY_IDENTITY` が通ること（手元の MySQL は証明書の名前が RDS と違うので、`VERIFY_CA` で確かめた）
+- 作業者のユーザーに、`booktracker-` のバケットへの書き込みと、EC2 へのコマンドの送信（Run Command）が許されていること
 
 ---
 
 ## 知っておくこと
 
 - **state ファイル**（`terraform.tfstate`）は、Terraform が「何を作ったか」を覚えておくファイル。各フォルダにでき、`.gitignore` 済み。**消すと destroy できなくなる**ので、手で消さない
-- **Amazon Linux の版は固定している**（[.amazon-linux-version](../.amazon-linux-version)）。上げるときはこのファイルを書き換える。Rails の部品を組み立てる Docker（M1-10）も同じファイルを読む。同じ番号の Amazon Linux には、Linux カーネルの版の違うイメージが並んでいるので、カーネルの版は `variables.tf` の `kernel_version` で選ぶ
+- **Amazon Linux の版は固定している**（[.amazon-linux-version](../.amazon-linux-version)）。上げるときはこのファイルを書き換える。Rails の部品を組み立てる Docker（`scripts/aws/build/`）も同じファイルを読む。同じ番号の Amazon Linux には、Linux カーネルの版の違うイメージが並んでいるので、カーネルの版は `variables.tf` の `kernel_version` で選ぶ
 - **1時間ほぼ何もしないと、EC2 は自動で終了する**（`alarm.tf`）。そのときはメールが届く。**RDS は終了されずに動き続ける**ので、気づいたら destroy する
 - **SSH の入口は開けていない。** サーバーに入るのは Session Manager だけ
 - **HTTPS は当面使わない**（要件定義書 7.4）。セキュリティグループで開けているのは 80番だけ

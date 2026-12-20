@@ -72,7 +72,16 @@ AWS に作るものの名前は `booktracker-` で始める（パラメータス
 | `/booktracker/owner/password` | ログインのパスワード（12文字以上） | ユーザー（同上） |
 | 楽天 API のキー | | M2 で決める |
 
-**DB のパスワードと Rails の秘密の鍵は、state ファイル（`terraform.tfstate`）にそのまま書かれる。** state を人に渡したり、貼り付けたりしない。
+**DB のパスワードと Rails の秘密の鍵は、state ファイル（`terraform.tfstate`）にも plan の画面にも残らない。** 実行している間だけ持つ乱数（ephemeral）を、書き込むだけで記録しない項目（write-only の `value_wo`・`password_wo`）に渡している。RDS には、パラメータストアに置いた値を読み直して渡すので、作る途中で失敗してやり直しても食い違わない。state には自宅の IP などが残るので、人に渡したり、貼り付けたりしない。
+
+値を作り直すときは、番号を1つ上げて apply する（番号が同じ間は書き込み直されない）。
+
+| 作り直すもの | 上げる番号 |
+| --- | --- |
+| DB のパスワード | `rds.tf` の `db_password_version`（ふだんは、作業のたびに作り直されるので要らない） |
+| Rails の秘密の鍵 | `persistent/secrets.tf` の `secret_key_base_version`（ログイン中の状態はすべて切れる） |
+
+DB のパスワードが2つの置き場で食い違った（パラメータを手で消して作り直した、書き換えの途中で失敗した、など）ときも、番号を上げて apply すれば、そろい直す。
 
 ---
 
@@ -180,6 +189,8 @@ terraform -chdir=infra plan
 ### まだ確かめていないこと（M1-11 で確かめる）
 
 - 実際の AWS の上で、3つのスクリプトが通ること（ここまでは、EC2 と同じ版の Amazon Linux の Docker の中で、S3 とパラメータストアを偽物に置き換えて確かめた）
+- パラメータストアから読み直した DB のパスワードで、RDS につながること。apply し直したとき（`plan` で差が出ないこと）と、番号を上げて作り直したときも確かめる
+- apply した後の state に、パスワードと鍵の値が入っていないこと（値を表示せずに確かめる方法は Claude が用意する）
 - RDS の証明書で `VERIFY_IDENTITY` が通ること（手元の MySQL は証明書の名前が RDS と違うので、`VERIFY_CA` で確かめた）
 - 作業者のユーザーに、`booktracker-` のバケットへの書き込みと、EC2 へのコマンドの送信（Run Command）が許されていること
 

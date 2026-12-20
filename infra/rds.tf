@@ -18,14 +18,25 @@
 # パスワード
 # -----------------------------------------------------------------------------
 #
-# Terraform が乱数でパスワードを作り、RDS に設定する。
+# Terraform が乱数でパスワードを作り、パラメータストアに置いてから、RDS に設定する。
 # 人が考えたパスワードをファイルに書かずに済む。環境を作るたびに新しいパスワードになる。
 #
-# 注意：このパスワードは Terraform の記録（terraform.tfstate）に、そのままの形で書かれる。
-# state は PC の中にあり、.gitignore で Git から外してある。state を人に渡したり、
-# どこかに貼り付けたりしないこと。
+# パスワードは Terraform の記録（terraform.tfstate）にも、plan の結果にも残らない。
+# そのために、次の2つを使う。
+#   ephemeral  … 実行している間だけ持ち、記録しないもの
+#   〜_wo      … 書き込むだけで、記録しない項目（write-only）
+# 記録しないので、Terraform は値が変わったかを見分けられない。代わりに番号（version）を
+# 見て、番号が変わったときだけ書き込み直す。
+#
+# 乱数は実行のたびに別の値になる。そのため RDS には、乱数ではなく、パラメータストアから
+# 読み直した値を渡す。作る途中で失敗してやり直しても、2つの置き場の値が食い違わない。
 
-resource "random_password" "db" {
+locals {
+  # パスワードを作り直したいときは、この番号を1つ上げて apply する（両方が新しい値になる）。
+  db_password_version = 1
+}
+
+ephemeral "random_password" "db" {
   length = 32
   # 記号を使わない。RDS が使えない記号（/ " @ と空白）を避けるのと、
   # 接続の設定に入れたときに、記号の意味で誤解されないようにするため。
@@ -35,10 +46,16 @@ resource "random_password" "db" {
 # EC2 がパスワードを読めるように、AWS のパラメータストア（設定値の置き場）に暗号化して置く。
 # 「標準」の種類は無料。暗号化には AWS が用意した鍵（aws/ssm）を使い、これも無料。
 resource "aws_ssm_parameter" "db_password" {
-  name        = "/${var.name_prefix}/db/password"
-  description = "Master password for the booktracker RDS instance"
-  type        = "SecureString" # 暗号化して保存する種類
-  value       = random_password.db.result
+  name             = "/${var.name_prefix}/db/password"
+  description      = "Master password for the booktracker RDS instance"
+  type             = "SecureString" # 暗号化して保存する種類
+  value_wo         = ephemeral.random_password.db.result
+  value_wo_version = local.db_password_version
+}
+
+# 置いた値を読み直す。RDS に渡すためだけに使う。
+ephemeral "aws_ssm_parameter" "db_password" {
+  arn = aws_ssm_parameter.db_password.arn
 }
 
 # -----------------------------------------------------------------------------
@@ -72,7 +89,9 @@ resource "aws_db_instance" "main" {
   # ユーザー名は、手元は root だが、ここでは RDS の管理者のユーザーとして作る。
   db_name  = "book_tracker"
   username = "booktracker"
-  password = random_password.db.result
+  # パスワードは記録に残さない項目で渡す（上の「パスワード」の説明）。
+  password_wo         = ephemeral.aws_ssm_parameter.db_password.value
+  password_wo_version = local.db_password_version
 
   # ディスク：gp3 の最小（MySQL では 20GiB）。保存するデータは暗号化する（追加料金なし）。
   allocated_storage = 20

@@ -72,7 +72,7 @@ AWS に作るものの名前は `booktracker-` で始める（パラメータス
 | `/booktracker/owner/password` | ログインのパスワード（12文字以上） | ユーザー（同上） |
 | 楽天 API のキー | | M2 で決める |
 
-**DB のパスワードと Rails の秘密の鍵は、state ファイル（`terraform.tfstate`）にも plan の画面にも残らない。** 実行している間だけ持つ乱数（ephemeral）を、書き込むだけで記録しない項目（write-only の `value_wo`・`password_wo`）に渡している。RDS には、パラメータストアに置いた値を読み直して渡すので、作る途中で失敗してやり直しても食い違わない。state には自宅の IP などが残るので、人に渡したり、貼り付けたりしない。
+**DB のパスワードと Rails の秘密の鍵は、state ファイル（`terraform.tfstate`）にも plan の画面にも残らない。** 実行している間だけ持つ乱数（ephemeral）を、書き込むだけで記録しない項目（write-only の `value_wo`・`password_wo`）に渡している。RDS には、パラメータストアに置いた値を読み直して渡すので、新しく作る途中で失敗してやり直しても食い違わない。state には自宅の IP などが残るので、人に渡したり、貼り付けたりしない。
 
 値を作り直すときは、番号を1つ上げて apply する（番号が同じ間は書き込み直されない）。
 
@@ -81,7 +81,13 @@ AWS に作るものの名前は `booktracker-` で始める（パラメータス
 | DB のパスワード | `rds.tf` の `db_password_version`（ふだんは、作業のたびに作り直されるので要らない） |
 | Rails の秘密の鍵 | `persistent/secrets.tf` の `secret_key_base_version`（ログイン中の状態はすべて切れる） |
 
-DB のパスワードが2つの置き場で食い違った（パラメータを手で消して作り直した、書き換えの途中で失敗した、など）ときも、番号を上げて apply すれば、そろい直す。
+番号を上げるときに知っておくこと:
+
+- **パラメータだけが作り直されると、RDS と食い違う**（手で消した、`-replace` した、など）。plan で `aws_ssm_parameter.db_password` が作成や作り直しになっていて、RDS に変更が無いときは、番号も上げてから apply する
+- 番号を上げた apply が途中で失敗すると、やり直しても差が出ないことがある。食い違ったとき（パラメータの値を手で書き換えたときも。Terraform は気づかない）は、もう一度番号を上げて apply すれば、そろい直す。食い違いには、載せるときに DB につなげない（Access denied）ことで気づく
+- 動かしている間に上げたら、`scripts/aws/deploy.ps1` を打つ（Rails は起動するときにしか値を読まない）
+- パラメータのタグ以外（説明など）を変えるときも、番号を上げる（上げないと apply が失敗する見込み）。Rails の秘密の鍵では、鍵も新しくなる
+- 一度 apply したあとは、plan のときにも DB のパスワードを読み直す（画面には出ない）。`TF_LOG` を付けると通信の中身が記録されうるので、付けない
 
 ---
 
@@ -117,7 +123,7 @@ AWS プロバイダをダウンロードする。AWS には何も作らない。
 （M1-11 で行う。細かい手順は、そのときに Claude が用意する）
 
 - 載せるスクリプト（`scripts/aws/`）は、書き込みのできる作業者の鍵を、`booktracker` という名前のプロファイルで使う。`aws configure --profile booktracker` で登録する。AI が使う読み取り専用のプロファイル（`booktracker-readonly`）とは別
-- ログインの ID とパスワードを、パラメータストアに暗号化して（SecureString）入れる。名前は上の表の `/booktracker/owner/login_id` と `/booktracker/owner/password`。Terraform では作らない（作ると、値が state に平文で残るため）。値は画面に出ないよう、ファイルなどから渡す
+- ログインの ID とパスワードを、パラメータストアに暗号化して（SecureString）入れる。名前は上の表の `/booktracker/owner/login_id` と `/booktracker/owner/password`。Terraform では作らない（作るには、値を変数のファイルなどで Terraform に渡すことになるため）。値は画面に出ないよう、ファイルなどから渡す
 
 ---
 
@@ -190,6 +196,8 @@ terraform -chdir=infra plan
 
 - 実際の AWS の上で、3つのスクリプトが通ること（ここまでは、EC2 と同じ版の Amazon Linux の Docker の中で、S3 とパラメータストアを偽物に置き換えて確かめた）
 - パラメータストアから読み直した DB のパスワードで、RDS につながること。apply し直したとき（`plan` で差が出ないこと）と、番号を上げて作り直したときも確かめる
+- 最初の apply で、置いた直後のパラメータを読み直せること（反映が遅れて失敗したら、apply し直す）
+- `stop.ps1` の destroy が通ること
 - apply した後の state に、パスワードと鍵の値が入っていないこと（値を表示せずに確かめる方法は Claude が用意する）
 - RDS の証明書で `VERIFY_IDENTITY` が通ること（手元の MySQL は証明書の名前が RDS と違うので、`VERIFY_CA` で確かめた）
 - 作業者のユーザーに、`booktracker-` のバケットへの書き込みと、EC2 へのコマンドの送信（Run Command）が許されていること

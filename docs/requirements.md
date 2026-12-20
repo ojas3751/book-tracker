@@ -689,7 +689,7 @@ Node.js と Docker は EC2 に入れない。画面は手元でビルドした�
 | 書き戻しに失敗したとき | 作りかけの表を消して空に戻す | MySQL は表の作成を取り消せない（トランザクションに入らない）。書き戻す前に「表が1つも無い」ことを確かめているので、消してよい |
 | 途中の入れ替えで、DB の形が変わるとき | マイグレーションの直前に、DB の写しを EC2 の中に1つ取る（`/var/lib/booktracker/before-migrate.sql.gz`） | マイグレーションが途中で失敗しても、その日に登録したデータを戻せる。S3 に置くと、2世代しか残さないバックアップを押し出してしまう |
 | 書き込みのできるプロファイル | `booktracker`（ユーザーが登録する） | 読み取り専用の `booktracker-readonly` と名前がそろい、コードにほかのプロジェクトの名前が入らない |
-| ログインの ID とパスワードの置き場 | パラメータストアの `/booktracker/owner/login_id` と `/booktracker/owner/password`（ユーザーが入れる。Terraform では作らない） | Terraform で作ると、値が state に平文で残る。載せるたびに読み、`owner:setup` に渡す（7.5） |
+| ログインの ID とパスワードの置き場 | パラメータストアの `/booktracker/owner/login_id` と `/booktracker/owner/password`（ユーザーが入れる。Terraform では作らない） | Terraform で作るには、値を変数のファイルなどで Terraform に渡すことになり、置き場が増える。載せるたびに読み、`owner:setup` に渡す（7.5） |
 | RDS への接続 | 暗号化し、相手が本物の RDS かを証明書で確かめる（`VERIFY_IDENTITY`）。RDS の証明書の束は、AWS の公式の配布元から EC2 に取ってくる | 暗号化だけで相手を確かめないと、なりすました相手に DB のパスワードを送りうる。Rails と、退避の道具の両方で同じ確かめ方にする |
 | Rails の待ち受け | 本番では `127.0.0.1` だけで待つ（`backend/config/puma.rb`） | 外からは nginx の 80番だけを通す。セキュリティグループでも 3000番は開けていないが、二重に閉じる |
 

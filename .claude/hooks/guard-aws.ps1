@@ -667,9 +667,13 @@ function Assert-Search($call, [string]$name, [string]$base) {
         $folders = @(foreach ($s in $switches) { if ($s -match '^[/-][a-z/-]*d:(.+)$') { $Matches[1] -split ';' | Where-Object { $_ } } })
         $recurse = @($switches -match '^[/-][a-z/-]*s[a-z/-]*(:|$)').Count
         if (-not $recurse -and -not $folders.Count) { return }
-        # 場所の分からない /d: があるときは、今のフォルダも調べる
-        if (-not $folders.Count -or @($folders | Where-Object { -not (Resolve-Folder @($_) $base) }).Count) { $folders += '.' }
         $depth = if ($recurse) { 99 } else { 1 }
+        # 場所の分からない /d:（中身の分からない変数や、cmd の %CD%・!D!・inf^ra のような書き方）は、
+        # どこでも指せるとみなし、今のフォルダとリポジトリの全体を調べる
+        if (@($folders | Where-Object { $_ -match '[%^!]' -or -not (Resolve-Folder @($_) $base) }).Count) {
+            $folders += '.', $repoRoot
+            $depth = 99
+        } elseif (-not $folders.Count) { $folders = @('.') }
         # 対象は「フォルダ\名前」で、/s があれば、その名前を下のフォルダからも探す
         foreach ($w in $words) {
             if ($w -match '^[/-]') { continue }
@@ -771,7 +775,10 @@ function Assert-NoBulkRead($ast, [string]$base, [int]$nest, $inherited, [bool]$i
             foreach ($e in $c.CommandElements) {
                 if (($e -is [Management.Automation.Language.StringConstantExpressionAst] -or
                      $e -is [Management.Automation.Language.ExpandableStringExpressionAst]) -and $e.Value -match '\s') {
-                    $inner += @{ Text = $e.Value; Base = $base; Bash = $name -match $bashNames }
+                    $text = $e.Value
+                    # cmd では ; はコマンドの区切りではない。findstr の /d:docs;infra が途中で切れないように、引用符で囲む
+                    if ($name -eq 'cmd') { $text = $text -replace '(?<=\s)([/-][a-z/-]*d:[^\s"&|]*;[^\s"&|]*)', '"$1"' }
+                    $inner += @{ Text = $text; Base = $base; Bash = $name -match $bashNames }
                 }
             }
         }

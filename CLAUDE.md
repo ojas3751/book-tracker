@@ -87,6 +87,27 @@ AWS のアカウントは、ほかのアプリと共用している（要件定�
 - `terraform.tfstate` と `terraform.tfvars` は秘密情報（DB のパスワード、自宅の IP）を含みうるので読まない
 - `infra/` の plan は `infra/persistent/` を apply したあとでないと通らない。apply する前に確かめたいときは、`infra/` を作業用のフォルダに写し、仮の値の state を置いて plan する（リポジトリの `infra/persistent/` には置かない）
 
+### 決まった書き方（秘密に近い場所）
+
+フックは、珍しい書き方までは見分けきれない。そのため Claude は、`infra/` と AWS に関わるコマンドを、次の書き方だけで打つ（PowerShell ツールを使う）。
+
+| やりたいこと | 書き方 |
+| --- | --- |
+| `infra/` の中を検索する | Grep ツール（`glob: "*.tf"` を付ける）か、`git grep -n "<語>" -- infra` |
+| `infra/` のファイルの一覧を見る | `git ls-files infra` |
+| `infra/` のファイルを読む・直す | Read・Edit ツールで、Git で管理しているファイルを1つずつ |
+| 書き方と誤りを調べる | `terraform -chdir=infra fmt -check`、`terraform -chdir=infra validate` |
+| 作る予定を見る | `$env:AWS_PROFILE='booktracker-readonly'; terraform -chdir=infra plan` |
+| 何が作られているかを見る | `$env:AWS_PROFILE='booktracker-readonly'; terraform -chdir=infra state list` |
+| AWS の状態を見る | `$env:AWS_PROFILE='booktracker-readonly'; aws <サービス> describe-… --region ap-northeast-1 --query "<要る項目だけ>" --output text`（`list-…` なども同じ形） |
+| パラメータがあるかを確かめる | 上の形で `aws ssm describe-parameters`（名前だけ。値は読まない） |
+| コミットや PR の文章に、止められる語が入る | 文章をファイルに書き、`git commit -F`、`gh pr create --body-file` で渡す |
+
+`infra/persistent/` も、`-chdir=infra/persistent` にして同じ形で使う。
+
+- `infra/`・リポジトリ全体・ホームのフォルダを対象にするときは、次の形を使わない：一覧を `|` で渡して中身を読む、パスやコマンドの名前を変数に入れる、繰り返し（`foreach`、`for`、`while`）の中で読む、`cmd /c` や `bash -c` など別のシェルを通す、`findstr`、.NET の機能（`[IO.File]` など）で読む
+- 表の形で足りないとき、フックに止められたときは、別の書き方を工夫しない。やりたいことと理由をユーザーに伝えて聞く。よいとなった形は、この表に足す
+
 ---
 
 ## API を変えたとき

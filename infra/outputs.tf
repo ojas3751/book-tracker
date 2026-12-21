@@ -58,7 +58,7 @@ output "db_password_parameter" {
 }
 
 # ログインの ID とパスワード。値はユーザーがパラメータストアに入れる（M1-11。infra/README.md）。
-# Terraform では作らない（作ると、値が state に平文で残るため）。ここでは名前だけを決めて渡す
+# Terraform では作らない（値を Terraform に渡さずに済むように）。ここでは名前だけを決めて渡す
 output "owner_login_id_parameter" {
   description = "ログインの ID を置くパラメータストアの名前（ID そのものではない）"
   value       = "/${var.name_prefix}/owner/login_id"

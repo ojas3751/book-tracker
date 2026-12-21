@@ -84,7 +84,7 @@ AWS のアカウントは、ほかのアプリと共用している（要件定�
 - `infra/` の中を検索するときは Grep ツールか `git grep` を使う（`.gitignore` に書いた state を読まない）。`infra/` やそれを含むフォルダをまとめて `Select-String` や `Get-Content` に渡すと（一覧を変数に入れてから渡す、`infra/` に移ってから `*` で渡す、も同じ）、state の中身が表示されうるので、フックが止める。`git grep --no-index` や `rg -uu` も `.gitignore` を無視するので止める。ただし、読む書き方は無数にあり、すべては止められない。フックが止めなくても、state や `~/.aws` に届く読み方はしない
 - フックが起動できない・時間切れになったときも止まるように、`.claude/settings.json` に `onFailure: block` を付けている。Claude Code 2.1.295 以降で効く（古い版では、そのときだけ素通りする）
 - `.tf` の `provider` にプロファイルを書かない。書くと plan が書き込みのできる鍵で動いてしまう
-- `terraform.tfstate` と `terraform.tfvars` は秘密情報（DB のパスワード、自宅の IP）を含みうるので読まない
+- `terraform.tfstate` と `terraform.tfvars` は秘密情報（自宅の IP など）を含みうるので読まない。DB のパスワードと Rails の秘密の鍵は state に残さない作り（`infra/README.md`）だが、読まない決まりは変えない
 - `infra/` の plan は `infra/persistent/` を apply したあとでないと通らない。apply する前に確かめたいときは、`infra/` を作業用のフォルダに写し、仮の値の state を置いて plan する（リポジトリの `infra/persistent/` には置かない）
 
 ### 決まった書き方（秘密に近い場所）

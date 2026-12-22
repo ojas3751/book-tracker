@@ -68,7 +68,7 @@ AWS に作るものの名前は `booktracker-` で始める（パラメータス
 | --- | --- | --- |
 | `/booktracker/db/password` | DB のパスワード | `infra` の Terraform（作るたびに新しくなる） |
 | `/booktracker/rails/secret_key_base` | Rails の秘密の鍵 | `infra/persistent` の Terraform（一度だけ） |
-| `/booktracker/owner/login_id` | ログインの ID | ユーザー（下の「最初に1回だけやること」の 3） |
+| `/booktracker/owner/login_id` | ログインの ID | ユーザー（下の「最初に1回だけやること」の 4） |
 | `/booktracker/owner/password` | ログインのパスワード（12文字以上） | ユーザー（同上） |
 | 楽天 API のキー | | M2 で決める |
 
@@ -127,7 +127,7 @@ AWS プロバイダをダウンロードする。AWS には何も作らない。
 | `booktracker-worker` | IAM ユーザー | MFA があれば作る・消す。無ければ下のロールに入るだけ | 人 |
 | `ai-booktracker-readonly` | IAM ロール | 読むだけ。秘密の値と DB のバックアップは読めない | AI |
 
-AWS の操作は、人が管理者としてコンソールで行う（鍵と MFA の値は、AI との会話に貼らない）。下の 7 の `aws configure` と、MFA の6桁を入れるスクリプトは、**エディタ（Cursor）の外で開いた PowerShell** で打つ。エディタの中のターミナルは、打った内容や画面の表示を AI が読める可能性があるため。
+AWS の操作は、人が管理者としてコンソールで行う（鍵と MFA の値は、AI との会話に貼らない）。下の 7 の `aws configure` と、MFA の6桁を入れるスクリプトは、**エディタ（Cursor）の外で開いた PowerShell** で打つ。エディタの中のターミナルは、打った内容や画面の表示を AI が読める可能性があるため。開くのは **PowerShell 7（`pwsh`）**。Windows に最初から入っている PowerShell 5.1（`powershell`）では、スクリプトが構文エラーになる。
 
 ポリシーとロールの説明の欄は、空でもよい。書くなら、日本語は使えないので次の英文にする（**ポリシーの説明は、作った後から変えられない**）。
 
@@ -162,6 +162,8 @@ AI の読み取りと plan は、`booktracker` の鍵を使って `ai-booktracke
 | パラメータをパスでまとめて読む操作（すべてのパス） | 上の階層を指定すると、下の階層の禁止をすり抜けるため |
 | `booktracker-data-…` の `backups/` の中身 | DB のバックアップ（本のデータとログインの情報）が入る |
 
+この禁止と MFA の必須は、**このアプリ専用のユーザーとロールにだけ効く**。同じアカウントのほかのアプリの鍵とロールは対象外で、`ReadOnlyAccess` を持つ共用の読み取り専用ロールからは、上の値とバックアップを今も読める（権限の試算で確認）。そのロールに入れる鍵が同じ PC で有効なら、AI からも届く。どう塞ぐかは未確定で、最初の apply の前に決める。
+
 禁止すると、実物を読み直す plan は失敗する。そのため AI は `-refresh=false`（実物を読み直さず、記録をもとに予定を出す）を付ける。コンソールで手で変えた分のずれは、この plan では分からない。`infra` を動かしている間は、DB のパスワードの読み直しで失敗する見込みなので、その間の plan は人が打つ。
 
 ### 4. ログインの ID とパスワード
@@ -189,7 +191,7 @@ AI の読み取りと plan は、`booktracker` の鍵を使って `ai-booktracke
 どの鍵（プロファイル）を使うかは、次のように指定する:
 
 ```powershell
-# 人が apply / destroy するとき（エディタの外の PowerShell で。MFA の6桁を聞かれる。鍵はこの画面にだけ残るので、終わったら閉じる）
+# 人が apply / destroy するとき（エディタの外の PowerShell 7 で。MFA の6桁を聞かれる。鍵はこの画面にだけ残るので、終わったら閉じる）
 ./scripts/aws/login.ps1
 terraform -chdir=infra/persistent apply
 
@@ -243,7 +245,7 @@ terraform -chdir=infra plan -refresh=false
 - パラメータストアから読み直した DB のパスワードで、RDS につながること。apply し直したとき（`plan` で差が出ないこと）と、番号を上げて作り直したときも確かめる
 - 最初の apply で、置いた直後のパラメータを読み直せること（反映が遅れて失敗したら、apply し直す）
 - `stop.ps1` の destroy が通ること
-- 読み取り専用の鍵の禁止（上の 4）が効いていること。AI の `plan -refresh=false` が、サーバーを消してある間は通り、動かしている間の `infra` では失敗すること
+- 読み取り専用の鍵の禁止（上の 3 の 6）が効いていること。AI の `plan -refresh=false` が、サーバーを消してある間は通り、動かしている間の `infra` では失敗すること
 - apply した後の state に、パスワードと鍵の値が入っていないこと（値を表示せずに確かめる方法は Claude が用意する）
 - RDS の証明書で `VERIFY_IDENTITY` が通ること（手元の MySQL は証明書の名前が RDS と違うので、`VERIFY_CA` で確かめた）
 - 作業者のユーザーに、`booktracker-` のバケットへの書き込みと、EC2 へのコマンドの送信（Run Command）が許されていること

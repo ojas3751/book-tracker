@@ -17,6 +17,7 @@ terraform destroy を直接打たないこと（退避されず、データが�
 #>
 
 . (Join-Path $PSScriptRoot 'lib.ps1')
+Start-MfaSession
 
 $out = Get-InfraOutputs
 if (-not $out.instance_id) {

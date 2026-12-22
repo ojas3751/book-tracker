@@ -11,8 +11,8 @@
 #   ポリシーの紐付け           … ロールに、AWS が用意した Session Manager 用の権限を付ける
 #   インスタンスプロファイル   … ロールを EC2 に渡すための入れ物（EC2 にはこれを指定する）
 #
-# 名前は必ず booktracker- で始める。作業者ユーザーが作ってよいロールを、
-# 名前の先頭で限っているため（booktracker- を足すのは、M1-11 で apply する前にユーザーが行う）。
+# 名前は必ず booktracker- で始める。作業者ユーザー（booktracker-worker）が作ってよい
+# ロールを、名前の先頭がこれのものに限っているため（iam/booktracker-worker-policy.json）。
 
 resource "aws_iam_role" "ec2" {
   name        = "${var.name_prefix}-ec2"

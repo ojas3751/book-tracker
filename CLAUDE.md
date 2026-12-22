@@ -98,14 +98,16 @@ AWS のアカウントは、ほかのアプリと共用している（要件定�
 | `infra/` のファイルの一覧を見る | `git ls-files infra` |
 | `infra/` のファイルを読む・直す | Read・Edit ツールで、Git で管理しているファイルを1つずつ |
 | 書き方と誤りを調べる | `terraform -chdir=infra fmt -check`、`terraform -chdir=infra validate` |
-| 作る予定を見る | `$env:AWS_PROFILE='booktracker-readonly'; terraform -chdir=infra plan` |
+| 作る予定を見る | `$env:AWS_PROFILE='booktracker-readonly'; terraform -chdir=infra plan -refresh=false` |
 | 何が作られているかを見る | `$env:AWS_PROFILE='booktracker-readonly'; terraform -chdir=infra state list` |
 | AWS の状態を見る | `$env:AWS_PROFILE='booktracker-readonly'; aws <サービス> describe-… --region ap-northeast-1 --query "<要る項目だけ>" --output text`（`list-…` も同じ形。`get-…` などほかの操作は使わず、要るときは聞く） |
 | パラメータがあるかを確かめる | 上の形で `aws ssm describe-parameters`（名前だけ。値は読まない） |
+| 読み取り専用のロールの権限を見る | `$env:AWS_PROFILE='booktracker-readonly'; aws iam <操作> … --region ap-northeast-1 --query "<要る項目だけ>" --output text`（操作は `get-role`、`get-role-policy`、`get-policy`、`get-policy-version` と `list-…`。`aws sts get-caller-identity` も同じ形） |
 | コミットや PR の文章に、止められる語が入る | 文章をファイルに書き、`git commit -F`、`gh pr create --body-file` で渡す |
 
 `infra/persistent/` も、`-chdir=infra/persistent` にして同じ形で使う。
 
+- 読み取り専用のロールは、`booktracker` のパラメータの値と DB のバックアップを読めないようにしてある（`infra/README.md`）。そのため plan には `-refresh=false` を付ける。`infra` を動かしている間の plan は、ユーザーに頼む
 - 表にある `AWS_PROFILE` のほかの環境変数（`TF_LOG` など）や、`-out` は足さない
 - 上の「`infra/` を作業用のフォルダに写して plan する」手順は、始める前にユーザーに聞く。フォルダごと写すと、本物の state と tfvars も一緒に写るため
 - `infra/`・リポジトリ全体・ホームのフォルダを対象にするときは、次の形を使わない：一覧を `|` で渡して中身を読む、パスやコマンドの名前を変数に入れる、繰り返し（`foreach`、`for`、`while`）の中で読む、`cmd /c` や `bash -c` など別のシェルを通す、`findstr`、.NET の機能（`[IO.File]` など）で読む

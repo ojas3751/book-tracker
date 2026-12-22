@@ -125,6 +125,20 @@ AWS プロバイダをダウンロードする。AWS には何も作らない。
 - 載せるスクリプト（`scripts/aws/`）は、書き込みのできる作業者の鍵を、`booktracker` という名前のプロファイルで使う。`aws configure --profile booktracker` で登録する。AI が使う読み取り専用のプロファイル（`booktracker-readonly`）とは別
 - ログインの ID とパスワードを、パラメータストアに暗号化して（SecureString）入れる。名前は上の表の `/booktracker/owner/login_id` と `/booktracker/owner/password`。Terraform では作らない（作るには、値を変数のファイルなどで Terraform に渡すことになるため）。値は画面に出ないよう、ファイルなどから渡す
 
+### 4. AI の読み取り専用の鍵から、秘密の値を読めないようにする
+
+`booktracker-readonly` は、ロール `ai-readonly`（ほかのアプリと共用）を使う。このロールの `ReadOnlyAccess` は、パラメータの値も、S3 の中身も読める。そこで、[ai-readonly-deny.json](ai-readonly-deny.json) の禁止を足す（人が、管理者としてコンソールで行う）。
+
+IAM → ロール → `ai-readonly` → 許可を追加 → インラインポリシーを作成 → JSON にファイルの中身を貼る → 名前は `booktracker-deny-secrets`。
+
+| 読めなくなるもの | 理由 |
+| --- | --- |
+| `/booktracker/` のパラメータの値 | DB のパスワード、Rails の秘密の鍵、ログインの ID とパスワードが入る |
+| パラメータをパスでまとめて読む操作（すべてのパス） | 上の階層を指定すると、下の階層の禁止をすり抜けるため |
+| `booktracker-data-…` の `backups/` の中身 | DB のバックアップ（本のデータとログインの情報）が入る |
+
+禁止すると、実物を読み直す plan は失敗する。そのため AI は `-refresh=false`（実物を読み直さず、記録をもとに予定を出す）を付ける。コンソールで手で変えた分のずれは、この plan では分からない。`infra` を動かしている間は、DB のパスワードの読み直しで失敗する見込みなので、その間の plan は人が打つ。
+
 ---
 
 ## 使い方
@@ -135,7 +149,7 @@ AWS プロバイダをダウンロードする。AWS には何も作らない。
 | --- | --- | --- | --- |
 | 書き方を整える | `terraform -chdir=infra fmt` | AI | 変えない |
 | 誤りを調べる | `terraform -chdir=infra validate` | AI | 変えない |
-| 作る予定の一覧を見る | `terraform -chdir=infra plan` | AI（読み取り専用の鍵で） | 変えない |
+| 作る予定の一覧を見る | `terraform -chdir=infra plan` | 人。AI は `-refresh=false` を付けて、読み取り専用の鍵で | 変えない |
 | **作る** | `terraform -chdir=infra apply` | **人**（作業者の鍵で） | **変える。料金が始まる** |
 | **消す** | `terraform -chdir=infra destroy` | **人**（作業者の鍵で） | **変える** |
 
@@ -150,7 +164,7 @@ terraform -chdir=infra apply
 
 # AI が plan するとき
 $env:AWS_PROFILE = "booktracker-readonly"
-terraform -chdir=infra plan
+terraform -chdir=infra plan -refresh=false
 ```
 
 `apply` と `destroy` は、実行する内容の一覧を表示してから「本当に実行するか」を聞いてくる。一覧を読んでから `yes` と入力する。**一覧に「destroy」や「replace（作り直し）」が出ていたら、いったん止めて中身を確かめる。**
@@ -198,6 +212,7 @@ terraform -chdir=infra plan
 - パラメータストアから読み直した DB のパスワードで、RDS につながること。apply し直したとき（`plan` で差が出ないこと）と、番号を上げて作り直したときも確かめる
 - 最初の apply で、置いた直後のパラメータを読み直せること（反映が遅れて失敗したら、apply し直す）
 - `stop.ps1` の destroy が通ること
+- 読み取り専用の鍵の禁止（上の 4）が効いていること。AI の `plan -refresh=false` が、サーバーを消してある間は通り、動かしている間の `infra` では失敗すること
 - apply した後の state に、パスワードと鍵の値が入っていないこと（値を表示せずに確かめる方法は Claude が用意する）
 - RDS の証明書で `VERIFY_IDENTITY` が通ること（手元の MySQL は証明書の名前が RDS と違うので、`VERIFY_CA` で確かめた）
 - 作業者のユーザーに、`booktracker-` のバケットへの書き込みと、EC2 へのコマンドの送信（Run Command）が許されていること

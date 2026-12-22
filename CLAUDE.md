@@ -102,7 +102,7 @@ AWS のアカウントは、ほかのアプリと共用している（要件定�
 | 何が作られているかを見る | `$env:AWS_PROFILE='booktracker-readonly'; terraform -chdir=infra state list` |
 | AWS の状態を見る | `$env:AWS_PROFILE='booktracker-readonly'; aws <サービス> describe-… --region ap-northeast-1 --query "<要る項目だけ>" --output text`（`list-…` も同じ形。`get-…` などほかの操作は使わず、要るときは聞く） |
 | パラメータがあるかを確かめる | 上の形で `aws ssm describe-parameters`（名前だけ。値は読まない） |
-| 読み取り専用のロールの権限を見る | `$env:AWS_PROFILE='booktracker-readonly'; aws iam <操作> … --region ap-northeast-1 --query "<要る項目だけ>" --output text`（操作は `get-role`、`get-role-policy`、`get-policy`、`get-policy-version` と `list-…`。`aws sts get-caller-identity` も同じ形） |
+| 読み取り専用のロールの権限を見る | `$env:AWS_PROFILE='booktracker-readonly'; aws iam <操作> … --region ap-northeast-1 --query "<要る項目だけ>" --output text`（操作は `get-role`、`get-role-policy`、`get-policy`、`get-policy-version`、`simulate-principal-policy` と `list-…`。`aws sts get-caller-identity` も同じ形） |
 | コミットや PR の文章に、止められる語が入る | 文章をファイルに書き、`git commit -F`、`gh pr create --body-file` で渡す |
 
 `infra/persistent/` も、`-chdir=infra/persistent` にして同じ形で使う。

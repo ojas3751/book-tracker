@@ -1,0 +1,131 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ManageProjectRoles",
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateRole",
+        "iam:DeleteRole",
+        "iam:UpdateRole",
+        "iam:UpdateRoleDescription",
+        "iam:UpdateAssumeRolePolicy",
+        "iam:PutRolePolicy",
+        "iam:DeleteRolePolicy",
+        "iam:AttachRolePolicy",
+        "iam:DetachRolePolicy",
+        "iam:TagRole",
+        "iam:UntagRole",
+        "iam:GetRole",
+        "iam:GetRolePolicy",
+        "iam:ListRolePolicies",
+        "iam:ListAttachedRolePolicies",
+        "iam:ListInstanceProfilesForRole",
+        "iam:CreateInstanceProfile",
+        "iam:DeleteInstanceProfile",
+        "iam:GetInstanceProfile",
+        "iam:AddRoleToInstanceProfile",
+        "iam:RemoveRoleFromInstanceProfile",
+        "iam:TagInstanceProfile",
+        "iam:UntagInstanceProfile"
+      ],
+      "Resource": [
+        "arn:aws:iam::*:role/booktracker-*",
+        "arn:aws:iam::*:instance-profile/booktracker-*"
+      ]
+    },
+    {
+      "Sid": "PassProjectRolesToEc2Only",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::*:role/booktracker-*",
+      "Condition": {
+        "StringEquals": { "iam:PassedToService": "ec2.amazonaws.com" }
+      }
+    },
+    {
+      "Sid": "DenyAttachingAdministratorAccess",
+      "Effect": "Deny",
+      "Action": "iam:AttachRolePolicy",
+      "Resource": "*",
+      "Condition": {
+        "ArnEquals": { "iam:PolicyARN": "arn:aws:iam::aws:policy/AdministratorAccess" }
+      }
+    },
+    {
+      "Sid": "DenyBudgetAndBillingChanges",
+      "Effect": "Deny",
+      "Action": [
+        "budgets:ModifyBudget",
+        "budgets:CreateBudgetAction",
+        "budgets:UpdateBudgetAction",
+        "budgets:DeleteBudgetAction",
+        "budgets:ExecuteBudgetAction",
+        "budgets:TagResource",
+        "budgets:UntagResource",
+        "payments:*",
+        "billing:Put*",
+        "billing:Update*",
+        "billing:Create*",
+        "billing:Delete*",
+        "billing:RedeemCredits",
+        "cur:Put*",
+        "cur:Delete*",
+        "cur:Modify*",
+        "aws-portal:Modify*",
+        "aws-portal:Update*",
+        "tax:Put*",
+        "tax:Delete*",
+        "tax:Update*"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "DenyGuardChanges",
+      "Effect": "Deny",
+      "NotAction": [
+        "lambda:Get*",
+        "lambda:List*",
+        "lambda:Invoke*",
+        "scheduler:Get*",
+        "scheduler:List*",
+        "sns:Get*",
+        "sns:List*",
+        "logs:Get*",
+        "logs:List*",
+        "logs:Describe*",
+        "logs:FilterLogEvents",
+        "logs:StartQuery",
+        "logs:StopQuery"
+      ],
+      "Resource": [
+        "arn:aws:lambda:*:*:function:guard-*",
+        "arn:aws:scheduler:*:*:schedule/*/guard-*",
+        "arn:aws:sns:*:*:guard-*",
+        "arn:aws:logs:*:*:log-group:/aws/lambda/guard-*"
+      ]
+    },
+    {
+      "Sid": "DenyEverythingWithoutMfa",
+      "Effect": "Deny",
+      "NotAction": [
+        "sts:AssumeRole",
+        "sts:GetSessionToken",
+        "sts:GetCallerIdentity"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "BoolIfExists": { "aws:MultiFactorAuthPresent": "false" }
+      }
+    },
+    {
+      "Sid": "DenyOtherRolesWithoutMfa",
+      "Effect": "Deny",
+      "Action": "sts:AssumeRole",
+      "NotResource": "arn:aws:iam::*:role/ai-booktracker-readonly",
+      "Condition": {
+        "BoolIfExists": { "aws:MultiFactorAuthPresent": "false" }
+      }
+    }
+  ]
+}

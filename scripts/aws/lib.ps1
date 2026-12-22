@@ -14,9 +14,13 @@ $PersistentDir = Join-Path $InfraDir 'persistent'
 $RemoteDir = Join-Path $PSScriptRoot 'remote'
 $BuildDir = Join-Path $PSScriptRoot 'build'
 
-# apply・destroy、S3 への書き込み、EC2 への命令には、作業者の鍵（書き込みのできるプロファイル）を使う。
-# 登録のしかたは infra/README.md。AI が使う読み取り専用のプロファイル（booktracker-readonly）とは別
+# apply・destroy、S3 への書き込み、EC2 への命令には、作業者ユーザー（booktracker-worker）の鍵を使う。
+# 登録のしかたは infra/README.md。この鍵だけでは書き込めず、MFA の6桁の数字が要る（Start-MfaSession）
 $env:AWS_PROFILE = 'booktracker'
+# 作業者ユーザーに登録した MFA の機器の名前
+$MfaDeviceName = 'booktracker-worker'
+# 一時的な鍵が使える秒数（2時間）
+$MfaSessionSeconds = 7200
 
 # 一時ファイルの名前の先頭
 $TempPrefix = 'booktracker'
@@ -35,6 +39,27 @@ function Invoke-Aws {
     $out = & aws @args
     if ($LASTEXITCODE -ne 0) { throw "aws $($args -join ' ') が失敗しました" }
     return $out
+}
+
+# MFA の6桁の数字を聞き、書き込みのできる一時的な鍵を受け取る。
+# 鍵は環境変数にだけ持ち、ファイルには書かない（書くと、同じ PC のほかのプログラムが使えてしまう）。
+# 環境変数の鍵は AWS CLI と Terraform の両方で、プロファイルの鍵より先に使われる。
+function Start-MfaSession {
+    # 前の一時的な鍵が残っていると、作業者の鍵の代わりに使われてしまうので、先に消す
+    $env:AWS_ACCESS_KEY_ID = $null
+    $env:AWS_SECRET_ACCESS_KEY = $null
+    $env:AWS_SESSION_TOKEN = $null
+
+    $account = Invoke-Aws sts get-caller-identity --query Account --output text
+    $code = (Read-Host 'MFA の6桁の数字（booktracker-worker）').Trim()
+    if ($code -notmatch '^\d{6}$') { throw '6桁の数字を入れてください' }
+
+    $json = Invoke-Aws sts get-session-token --serial-number "arn:aws:iam::${account}:mfa/$MfaDeviceName" `
+        --token-code $code --duration-seconds $MfaSessionSeconds --query Credentials --output json
+    $c = $json | ConvertFrom-Json
+    $env:AWS_ACCESS_KEY_ID = $c.AccessKeyId
+    $env:AWS_SECRET_ACCESS_KEY = $c.SecretAccessKey
+    $env:AWS_SESSION_TOKEN = $c.SessionToken
 }
 
 # terraform output を、名前 → 値 の表にして返す。何も作っていなければ空の表。

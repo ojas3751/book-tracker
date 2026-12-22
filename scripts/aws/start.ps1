@@ -22,6 +22,7 @@
 #>
 
 . (Join-Path $PSScriptRoot 'lib.ps1')
+Start-MfaSession
 
 Write-Step '1/4 AWS にサーバーと DB を作ります（terraform apply）'
 Write-Warn 'ここから従量課金が始まります。作業の終わりには stop.ps1 を実行してください。'

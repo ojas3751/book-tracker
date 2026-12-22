@@ -23,6 +23,7 @@ Docker（Docker Desktop）を起動しておく。
 #>
 
 . (Join-Path $PSScriptRoot 'lib.ps1')
+Start-MfaSession
 
 Write-Step '1/2 PC で組み立てて、S3 に置きます'
 Publish-AppBuild

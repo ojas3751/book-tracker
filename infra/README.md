@@ -62,7 +62,7 @@ AWS のアカウントと、費用の安全装置（予算の通知、夜間の�
 
 ## 名前と秘密情報の置き場
 
-AWS に作るものの名前は `booktracker-` で始める（パラメータストアは `/booktracker/`）。作業者ユーザーが作ってよいロールは名前の先頭で限っているので、**最初に apply する前に、その許可に `booktracker-` を足す**（M1-11。足す内容は Claude が用意する）。
+AWS に作るものの名前は `booktracker-` で始める（パラメータストアは `/booktracker/`）。作業者ユーザーが作ってよいロールは、名前の先頭がこれのものに限っている（下の「最初に1回だけやること」の 3）。
 
 | パラメータストアの名前 | 中身 | 誰が作るか |
 | --- | --- | --- |
@@ -118,18 +118,36 @@ terraform -chdir=infra init
 
 AWS プロバイダをダウンロードする。AWS には何も作らない。
 
-### 3. スクリプトが使うプロファイルと、ログインの ID とパスワード
+### 3. 作業者ユーザーと、読み取り専用のロールを作る
 
-（M1-11 で行う。細かい手順は、そのときに Claude が用意する）
+このアプリ専用のものを作る。鍵は1本で、**その鍵だけでは読むことしかできず、書き込むには MFA（スマホの6桁の数字）が要る**。
 
-- 載せるスクリプト（`scripts/aws/`）は、書き込みのできる作業者の鍵を、`booktracker` という名前のプロファイルで使う。`aws configure --profile booktracker` で登録する。AI が使う読み取り専用のプロファイル（`booktracker-readonly`）とは別
-- ログインの ID とパスワードを、パラメータストアに暗号化して（SecureString）入れる。名前は上の表の `/booktracker/owner/login_id` と `/booktracker/owner/password`。Terraform では作らない（作るには、値を変数のファイルなどで Terraform に渡すことになるため）。値は画面に出ないよう、ファイルなどから渡す
+| 名前 | 種類 | できること | 使う人 |
+| --- | --- | --- | --- |
+| `booktracker-worker` | IAM ユーザー | MFA があれば作る・消す。無ければ下のロールに入るだけ | 人 |
+| `ai-booktracker-readonly` | IAM ロール | 読むだけ。秘密の値と DB のバックアップは読めない | AI |
 
-### 4. AI の読み取り専用の鍵から、秘密の値を読めないようにする
+AWS の操作は、人が管理者としてコンソールで行う（鍵と MFA の値は、AI との会話に貼らない）。
 
-`booktracker-readonly` は、ロール `ai-readonly`（ほかのアプリと共用）を使う。このロールの `ReadOnlyAccess` は、パラメータの値も、S3 の中身も読める。そこで、[ai-readonly-deny.json](ai-readonly-deny.json) の禁止を足す（人が、管理者としてコンソールで行う）。
+1. **ポリシー**：IAM → ポリシー → ポリシーの作成 → JSON に [iam/booktracker-worker-policy.json](iam/booktracker-worker-policy.json) を貼る → 名前は `booktracker-worker-policy`
+2. **ユーザー**：IAM → ユーザー → ユーザーの作成 → 名前は `booktracker-worker`（コンソールのアクセスは付けない）→ ポリシーを直接アタッチし、`PowerUserAccess` と `booktracker-worker-policy` の2つを選ぶ
+3. **MFA**：そのユーザーの「セキュリティ認証情報」→ MFA デバイスの割り当て → **デバイス名は `booktracker-worker`**（スクリプトがこの名前を使う）→ 認証アプリ
+4. **アクセスキー**：同じ画面の「アクセスキーを作成」→ 用途はコマンドライン → 次の 7 で登録する
+5. **ロール**：IAM → ロール → ロールを作成 → カスタム信頼ポリシーに [iam/ai-booktracker-readonly-trust.json](iam/ai-booktracker-readonly-trust.json) を貼り、`111122223333` を自分のアカウント ID に変える → `ReadOnlyAccess` を付ける → 名前は `ai-booktracker-readonly`
+6. **禁止**：そのロール → 許可を追加 → インラインポリシーを作成 → JSON に [ai-readonly-deny.json](ai-readonly-deny.json) を貼る → 名前は `booktracker-deny-secrets`。このファイルを直したら、ロールにも貼り直す
+7. **鍵の登録**：PowerShell で `aws configure --profile booktracker`（リージョンは `ap-northeast-1`）
+8. **読み取り用のプロファイル**：`%USERPROFILE%\.aws\config` をメモ帳で開き、`booktracker-readonly` を次の形にする
 
-IAM → ロール → `ai-readonly` → 許可を追加 → インラインポリシーを作成 → JSON にファイルの中身を貼る → 名前は `booktracker-deny-secrets`。
+```ini
+[profile booktracker-readonly]
+role_arn = arn:aws:iam::<アカウント ID>:role/ai-booktracker-readonly
+source_profile = booktracker
+region = ap-northeast-1
+```
+
+AI の読み取りと plan は、`booktracker` の鍵を使って `ai-booktracker-readonly` に切り替えて行う（MFA が要らないのは、この切り替えだけ）。
+
+禁止しているもの:
 
 | 読めなくなるもの | 理由 |
 | --- | --- |
@@ -138,6 +156,12 @@ IAM → ロール → `ai-readonly` → 許可を追加 → インラインポ�
 | `booktracker-data-…` の `backups/` の中身 | DB のバックアップ（本のデータとログインの情報）が入る |
 
 禁止すると、実物を読み直す plan は失敗する。そのため AI は `-refresh=false`（実物を読み直さず、記録をもとに予定を出す）を付ける。コンソールで手で変えた分のずれは、この plan では分からない。`infra` を動かしている間は、DB のパスワードの読み直しで失敗する見込みなので、その間の plan は人が打つ。
+
+### 4. ログインの ID とパスワード
+
+（M1-11 で行う。細かい手順は、そのときに Claude が用意する）
+
+パラメータストアに暗号化して（SecureString）入れる。名前は上の表の `/booktracker/owner/login_id` と `/booktracker/owner/password`。Terraform では作らない（作るには、値を変数のファイルなどで Terraform に渡すことになるため）。値は画面に出ないよう、ファイルなどから渡す。
 
 ---
 
@@ -155,12 +179,12 @@ IAM → ロール → `ai-readonly` → 許可を追加 → インラインポ�
 
 `infra/persistent` も、`-chdir=infra/persistent` にして同じように使う。persistent の S3 バケットは、destroy しようとしてもエラーで止まるようにしてある（中のデータを守るため）。
 
-どの鍵（プロファイル）を使うかは、コマンドの前に環境変数で指定する:
+どの鍵（プロファイル）を使うかは、次のように指定する:
 
 ```powershell
-# 人が apply / destroy するとき（作業者の鍵を登録したプロファイルの名前にする）
-$env:AWS_PROFILE = "<作業者のプロファイル>"
-terraform -chdir=infra apply
+# 人が apply / destroy するとき（MFA の6桁を聞かれる。鍵はこの画面にだけ残るので、終わったら閉じる）
+./scripts/aws/login.ps1
+terraform -chdir=infra/persistent apply
 
 # AI が plan するとき
 $env:AWS_PROFILE = "booktracker-readonly"
@@ -175,7 +199,7 @@ terraform -chdir=infra plan -refresh=false
 
 ## 作業の始めと終わり（scripts/aws）
 
-コマンドは、リポジトリのいちばん上のフォルダで、人が打つ（AI は実行しない。apply・destroy と S3 への書き込みを含むため）。Docker（Docker Desktop）を起動しておく。
+コマンドは、リポジトリのいちばん上のフォルダで、人が打つ（AI は実行しない。apply・destroy と S3 への書き込みを含むため）。Docker（Docker Desktop）を起動しておく。3つのスクリプトは、始めに MFA の6桁の数字を聞き、2時間使える一時的な鍵をそのスクリプトの中だけで使う。
 
 | やりたいこと | コマンド | 中でしていること |
 | --- | --- | --- |
@@ -216,6 +240,7 @@ terraform -chdir=infra plan -refresh=false
 - apply した後の state に、パスワードと鍵の値が入っていないこと（値を表示せずに確かめる方法は Claude が用意する）
 - RDS の証明書で `VERIFY_IDENTITY` が通ること（手元の MySQL は証明書の名前が RDS と違うので、`VERIFY_CA` で確かめた）
 - 作業者のユーザーに、`booktracker-` のバケットへの書き込みと、EC2 へのコマンドの送信（Run Command）が許されていること
+- MFA の一時的な鍵で、Terraform が作る・消すところまで通ること（プロファイル `booktracker` を指定したままでも、環境変数の鍵が先に使われること）
 
 ---
 

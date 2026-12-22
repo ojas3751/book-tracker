@@ -127,7 +127,14 @@ AWS プロバイダをダウンロードする。AWS には何も作らない。
 | `booktracker-worker` | IAM ユーザー | MFA があれば作る・消す。無ければ下のロールに入るだけ | 人 |
 | `ai-booktracker-readonly` | IAM ロール | 読むだけ。秘密の値と DB のバックアップは読めない | AI |
 
-AWS の操作は、人が管理者としてコンソールで行う（鍵と MFA の値は、AI との会話に貼らない）。
+AWS の操作は、人が管理者としてコンソールで行う（鍵と MFA の値は、AI との会話に貼らない）。下の 7 の `aws configure` と、MFA の6桁を入れるスクリプトは、**エディタ（Cursor）の外で開いた PowerShell** で打つ。エディタの中のターミナルは、打った内容や画面の表示を AI が読める可能性があるため。
+
+ポリシーとロールの説明の欄は、空でもよい。書くなら、日本語は使えないので次の英文にする（**ポリシーの説明は、作った後から変えられない**）。
+
+| どれ | 説明の例 |
+| --- | --- |
+| ポリシー `booktracker-worker-policy` | `Permissions for booktracker-worker. Changes require MFA.` |
+| ロール `ai-booktracker-readonly` | `Read-only role for AI. Secrets and DB backups are denied.` |
 
 1. **ポリシー**：IAM → ポリシー → ポリシーの作成 → JSON に [iam/booktracker-worker-policy.json](iam/booktracker-worker-policy.json) を貼る → 名前は `booktracker-worker-policy`
 2. **ユーザー**：IAM → ユーザー → ユーザーの作成 → 名前は `booktracker-worker`（コンソールのアクセスは付けない）→ ポリシーを直接アタッチし、`PowerUserAccess` と `booktracker-worker-policy` の2つを選ぶ
@@ -135,7 +142,7 @@ AWS の操作は、人が管理者としてコンソールで行う（鍵と MFA
 4. **アクセスキー**：同じ画面の「アクセスキーを作成」→ 用途はコマンドライン → 次の 7 で登録する
 5. **ロール**：IAM → ロール → ロールを作成 → カスタム信頼ポリシーに [iam/ai-booktracker-readonly-trust.json](iam/ai-booktracker-readonly-trust.json) を貼り、`111122223333` を自分のアカウント ID に変える → `ReadOnlyAccess` を付ける → 名前は `ai-booktracker-readonly`
 6. **禁止**：そのロール → 許可を追加 → インラインポリシーを作成 → JSON に [ai-readonly-deny.json](ai-readonly-deny.json) を貼る → 名前は `booktracker-deny-secrets`。このファイルを直したら、ロールにも貼り直す
-7. **鍵の登録**：PowerShell で `aws configure --profile booktracker`（リージョンは `ap-northeast-1`）
+7. **鍵の登録**：エディタの外の PowerShell で `aws configure --profile booktracker`。`Default region name` は `ap-northeast-1`、`Default output format` は何も入れずに Enter。AWS skills や MCP server を入れるか聞かれたら `No`
 8. **読み取り用のプロファイル**：`%USERPROFILE%\.aws\config` をメモ帳で開き、`booktracker-readonly` を次の形にする
 
 ```ini
@@ -182,7 +189,7 @@ AI の読み取りと plan は、`booktracker` の鍵を使って `ai-booktracke
 どの鍵（プロファイル）を使うかは、次のように指定する:
 
 ```powershell
-# 人が apply / destroy するとき（MFA の6桁を聞かれる。鍵はこの画面にだけ残るので、終わったら閉じる）
+# 人が apply / destroy するとき（エディタの外の PowerShell で。MFA の6桁を聞かれる。鍵はこの画面にだけ残るので、終わったら閉じる）
 ./scripts/aws/login.ps1
 terraform -chdir=infra/persistent apply
 
@@ -199,7 +206,7 @@ terraform -chdir=infra plan -refresh=false
 
 ## 作業の始めと終わり（scripts/aws）
 
-コマンドは、リポジトリのいちばん上のフォルダで、人が打つ（AI は実行しない。apply・destroy と S3 への書き込みを含むため）。Docker（Docker Desktop）を起動しておく。3つのスクリプトは、始めに MFA の6桁の数字を聞き、2時間使える一時的な鍵をそのスクリプトの中だけで使う。
+コマンドは、リポジトリのいちばん上のフォルダで、人が打つ（AI は実行しない。apply・destroy と S3 への書き込みを含むため）。Docker（Docker Desktop）を起動しておく。打つのは、エディタの外で開いた PowerShell（上の 3）。3つのスクリプトは、始めに MFA の6桁の数字を聞き、2時間使える一時的な鍵をそのスクリプトの中だけで使う。
 
 | やりたいこと | コマンド | 中でしていること |
 | --- | --- | --- |

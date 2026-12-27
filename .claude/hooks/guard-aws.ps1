@@ -11,7 +11,8 @@
 # 読み取りの操作で、必要なのに止まるものがあれば、秘密の値を返さないことを確かめてから $awsAllowed に足す。
 #
 # AI が使ってよいのは、読み取り専用のロールに切り替えるプロファイル（下の $readonlyProfile）だけ。
-# そのロールも、秘密の値（パラメータストアなど）を読むことはできてしまう。値を表示させない歯止めは、このフックだけ。
+# そのロールには、このアプリのパラメータの値と DB のバックアップを読むことの禁止を付けている（infra/ai-readonly-deny.json）。
+# ほかのアプリの値は読めてしまうので、値を表示させないために、このフックでも止める。
 #
 # settings.json の deny は「コマンドの先頭一致」なので、`terraform -chdir=infra apply`
 # のように途中にオプションが挟まるとすり抜ける。こちらはコマンド全体を調べる本命の歯止め。
@@ -139,8 +140,9 @@ function Assert-Terraform([string[]]$words) {
         Deny @'
 [ブロック] Terraform の state の中身をそのまま表示する操作は、AI には実行させません。
 
-state には DB のパスワードや Rails の秘密の鍵が平文で入っていて、表示すると会話のログに残ります。
-一覧が見たいときは terraform state list、中身は terraform show（秘密の値は隠れる）を使ってください。
+state には自宅の IP などが入っていて、表示すると会話のログに残ります。
+（DB のパスワードと Rails の秘密の鍵は残さない作りですが、実物ではまだ確かめていません。）
+何が作られているかは、CLAUDE.md の「決まった書き方」の terraform state list で見てください。足りないときはユーザーに聞いてください。
 '@
     }
 }
@@ -185,7 +187,7 @@ function Assert-Aws([string[]]$words) {
 [ブロック] 秘密の値を表示する操作は、AI には実行させません。
 
 パスワードや鍵の値を AI が表示すると、会話のログに残ります。
-あるかどうかを確かめるだけなら、aws ssm describe-parameters か、--with-decryption を付けない形を使ってください。
+あるかどうかを確かめるだけなら、CLAUDE.md の「決まった書き方」の aws ssm describe-parameters を使ってください。
 '@
     }
 }
@@ -341,10 +343,11 @@ AI はコマンド経由でプロファイルを使うだけで、キーの中�
 $reasonState = @'
 [ブロック] Terraform の state と tfvars のファイルを読みうる操作は、AI には実行させません。
 
-state には DB のパスワードや Rails の秘密の鍵が、tfvars には自宅の IP が、平文で入っています。
+state と tfvars には、自宅の IP などが平文で入っています。
+（DB のパスワードと Rails の秘密の鍵は state に残さない作りですが、実物ではまだ確かめていません。）
 何が作られているかは terraform state list で見られます。
-infra の中を検索したいときは、Grep ツールか git grep（.gitignore に書いたファイルを読まない）を使うか、
--Filter *.tf のように対象のファイルを絞ってください。
+infra の中を検索したいときは、Grep ツールか git grep（.gitignore に書いたファイルを読まない）を使ってください。
+ほかの形が要るときは、ユーザーに聞いてください（CLAUDE.md の「決まった書き方」）。
 '@
 $reasonFindstr = @'
 [ブロック] findstr の /f: は、AI には実行させません。

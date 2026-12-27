@@ -8,7 +8,8 @@
       "Read(infra/**/*.tfstate.*)",
       "Read(infra/**/*.tfvars)",
       "Read(infra/**/*.tfvars.json)",
-      "Read(infra/**/*.tfplan)"
+      "Read(infra/**/*.tfplan)",
+      "Read(**/.env)"
     ]
   },
   "hooks": {

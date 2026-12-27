@@ -161,7 +161,7 @@ function Assert-Aws([string[]]$words) {
 
     # AWS のコマンドは --p や --prof のような略し方も受け付ける。略したプロファイルの指定は、中身によらず止める
     if (@($words -match '^--p(r(o(f(i(l)?)?)?)?)?(=|$)').Count) {
-        Deny "[ブロック] プロファイルの指定は、略さずに --profile $readonlyProfile と書いてください。"
+        Deny "[ブロック] プロファイルは引数で指定せず、CLAUDE.md の「決まった書き方」の `$env:AWS_PROFILE='$readonlyProfile' を使ってください。"
     }
 
     $rest = @()
@@ -317,7 +317,7 @@ if ($plain -match $profileFlag -or $plain -match $profileEnv -or $plain -match $
 書き込みのできるプロファイルを AI が使うと、AWS 側の読み取り専用ロールという
 最後の歯止めが効かなくなります。
 
---profile $readonlyProfile（または AWS_PROFILE=$readonlyProfile）と、名前を直接書いて実行し直してください。
+CLAUDE.md の「決まった書き方」のとおり、`$env:AWS_PROFILE='$readonlyProfile' と名前を直接書いて実行し直してください。
 書き込みが必要な作業なら、打つべきコマンドをユーザーに伝えて、そこで止まってください。
 "@
 }
@@ -328,7 +328,7 @@ if ($plain -match '(?<![\w])AWS_(ACCESS_KEY_ID|SECRET_ACCESS_KEY|SESSION_TOKEN|S
 [ブロック] AWS の認証情報を環境変数で扱う操作は、AI には実行させません。
 
 キーの値を AI が扱うと、会話のログに残るおそれがあります。
-AWS へのアクセスは --profile booktracker-readonly だけで行ってください。
+AWS へのアクセスは、CLAUDE.md の「決まった書き方」の $env:AWS_PROFILE='booktracker-readonly' を使ってください。
 '@
 }
 
@@ -338,7 +338,7 @@ $reasonAwsDir = @'
 
 ~/.aws/credentials にはシークレットアクセスキーが平文で入っています。
 AI はコマンド経由でプロファイルを使うだけで、キーの中身を知る必要はありません。
-プロファイルの名前の一覧は aws configure list-profiles で見られます。
+使うプロファイルは CLAUDE.md の「決まった書き方」にあります。ほかのことを知りたいときは、ユーザーに聞いてください。
 '@
 $reasonState = @'
 [ブロック] Terraform の state と tfvars のファイルを読みうる操作は、AI には実行させません。

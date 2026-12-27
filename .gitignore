@@ -12,7 +12,7 @@ Desktop.ini
 .DS_Store
 
 # Terraform（AWS の設計図）
-# state には DB のパスワードなどがそのまま書かれる。tfvars には自宅の IP を書く。
+# state と tfvars には、自宅の IP などがそのまま書かれる。
 # .terraform.lock.hcl（部品の版の記録）はコミットする
 .terraform/
 *.tfstate

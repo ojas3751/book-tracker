@@ -62,6 +62,24 @@ function Start-MfaSession {
     $env:AWS_SESSION_TOKEN = $c.SessionToken
 }
 
+# $Name の環境変数を外して $Action を実行し、終わったら（失敗しても）元に戻す。
+# npm のように、外から取ってきた部品のスクリプトが動く処理に、鍵を引き継がせないために使う
+function Invoke-WithoutEnv([string[]]$Name, [scriptblock]$Action) {
+    $saved = @{}
+    foreach ($n in $Name) {
+        $saved[$n] = [Environment]::GetEnvironmentVariable($n)
+        # ただの $null を渡すと空の値の変数が残るので、[NullString]::Value で消す
+        [Environment]::SetEnvironmentVariable($n, [NullString]::Value)
+    }
+    try { & $Action }
+    finally {
+        foreach ($n in $Name) {
+            $value = if ($null -eq $saved[$n]) { [NullString]::Value } else { $saved[$n] }
+            [Environment]::SetEnvironmentVariable($n, $value)
+        }
+    }
+}
+
 # terraform output を、名前 → 値 の表にして返す。何も作っていなければ空の表。
 function Get-TerraformOutputs([string]$Dir) {
     $json = & terraform "-chdir=$Dir" output -json
@@ -215,8 +233,11 @@ function Publish-AppBuild([string]$Region = 'ap-northeast-1') {
         Write-Host '画面を組み立てます（npm ci → npm run build）'
         Push-Location (Join-Path $RepoRoot 'frontend')
         try {
-            Invoke-Native 'npm ci' npm ci --no-audit --no-fund --loglevel=error
-            Invoke-Native '画面の組み立て' npm run build --silent
+            # npm では、取ってきた部品のスクリプトが動くので、MFA の一時的な鍵を外して実行する
+            Invoke-WithoutEnv 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN' {
+                Invoke-Native 'npm ci' npm ci --no-audit --no-fund --loglevel=error
+                Invoke-Native '画面の組み立て' npm run build --silent
+            }
         } finally { Pop-Location }
         $web = Join-Path $work 'web.tar.gz'
         Invoke-Native '画面のファイルをまとめること' tar -czf $web -C (Join-Path $RepoRoot 'frontend\out') .

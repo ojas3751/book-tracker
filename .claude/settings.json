@@ -9,7 +9,12 @@
       "Read(infra/**/*.tfvars)",
       "Read(infra/**/*.tfvars.json)",
       "Read(infra/**/*.tfplan)",
-      "Read(**/.env)"
+      "Read(**/.env)",
+      "Read(**/.env.local)",
+      "Read(**/.env.*.local)",
+      "Read(**/.env.production)",
+      "Read(**/master.key)",
+      "Read(**/config/credentials/**)"
     ]
   },
   "hooks": {

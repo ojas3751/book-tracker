@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type FormEvent, useEffect, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/Button";
 import { ErrorCode } from "@/components/ErrorCode";
 import { FieldLabel, Input } from "@/components/Input";
@@ -20,8 +20,21 @@ function nextPath(): string {
 
 type Problem = { message: string; error?: AppError };
 
+/**
+ * 画面が動き出したか。書き出した HTML では false で、ブラウザで動き出すと true になる。
+ * 動き出す前に送るとブラウザの標準の送信になり、ID とパスワードが URL に付きうるので、それまで［ログイン］は押せない
+ */
+function useStarted(): boolean {
+  return useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
+}
+
 export default function LoginPage() {
   const router = useRouter();
+  const started = useStarted();
   const [loginId, setLoginId] = useState("");
   const [password, setPassword] = useState("");
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -65,7 +78,9 @@ export default function LoginPage() {
 
   return (
     <main className="grid min-h-dvh place-items-center p-4">
+      {/* method="post" は、標準の送信になったときも入力を URL に付けないための備え */}
       <form
+        method="post"
         noValidate
         onSubmit={submit}
         className="w-full max-w-[360px] rounded-2xl border border-line bg-surface px-6 py-7 shadow-overlay"
@@ -103,7 +118,7 @@ export default function LoginPage() {
             </>
           )}
         </div>
-        <Button type="submit" variant="primary" size="lg" className="w-full" disabled={sending}>
+        <Button type="submit" variant="primary" size="lg" className="w-full" disabled={!started || sending}>
           {sending ? "ログインしています…" : "ログイン"}
         </Button>
       </form>

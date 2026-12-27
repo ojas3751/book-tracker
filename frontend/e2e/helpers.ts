@@ -18,7 +18,7 @@ export function owner(): { loginId: string; password: string } {
 
 /**
  * ログイン画面を開き、画面が動き出すまで待つ。
- * 動き出す前に入力して送ると、ブラウザの標準の送信になり、入力が URL に付いてしまうため。
+ * 動き出す前に入力すると、入力が消えることがあるため。
  * ログイン画面は動き出すとすぐに、ログインしているかを Rails に確かめるので、その応答を目印にする
  */
 export async function openLoginPage(page: Page, path = "/login"): Promise<void> {

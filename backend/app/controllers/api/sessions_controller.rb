@@ -18,6 +18,7 @@ module Api
 
     # Rails 標準の rate_limit には、成功したときに回数を消す仕組みが無いので、同じ数え方を自前で書く
     before_action :count_login_attempt, only: :create
+    before_action :reject_query_string, only: :create
 
     def show
       render json: user_json(Current.user)
@@ -46,6 +47,12 @@ module Api
     def count_login_attempt
       count = LOGIN_ATTEMPTS.increment(login_attempts_key, 1, expires_in: LOGIN_ATTEMPT_WINDOW)
       raise ApiError.new(:too_many_attempts, "rate limited") if count > LOGIN_ATTEMPT_LIMIT
+    end
+
+    # ID とパスワードは本文でだけ受け付ける。URL に付けると、ブラウザの履歴や途中の仕組みに残るため、
+    # 画面の作りの誤りで URL に付けて送っても、ログインが通らないようにする
+    def reject_query_string
+      raise ApiError.new(:bad_request, "query string on login") if request.query_string.present?
     end
 
     def login_attempts_key

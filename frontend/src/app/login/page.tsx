@@ -22,7 +22,8 @@ type Problem = { message: string; error?: AppError };
 
 /**
  * 画面が動き出したか。書き出した HTML では false で、ブラウザで動き出すと true になる。
- * 動き出す前に送るとブラウザの標準の送信になり、ID とパスワードが URL に付きうるので、それまで［ログイン］は押せない
+ * それまでは、ID とパスワードの欄も［ログイン］も操作できない。
+ * 動き出す前に打った文字は消え、送るとブラウザの標準の送信になって ID とパスワードが URL に付きうるため
  */
 function useStarted(): boolean {
   return useSyncExternalStore(
@@ -91,6 +92,7 @@ export default function LoginPage() {
           <FieldLabel htmlFor={idField}>ID</FieldLabel>
           <Input
             id={idField}
+            disabled={!started}
             name="login_id"
             autoComplete="username"
             autoCapitalize="none"
@@ -103,6 +105,7 @@ export default function LoginPage() {
           <FieldLabel htmlFor={passwordField}>パスワード</FieldLabel>
           <Input
             id={passwordField}
+            disabled={!started}
             name="password"
             type="password"
             autoComplete="current-password"
@@ -119,7 +122,7 @@ export default function LoginPage() {
           )}
         </div>
         <Button type="submit" variant="primary" size="lg" className="w-full" disabled={!started || sending}>
-          {sending ? "ログインしています…" : "ログイン"}
+          {!started ? "読み込んでいます…" : sending ? "ログインしています…" : "ログイン"}
         </Button>
       </form>
     </main>

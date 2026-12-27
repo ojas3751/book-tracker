@@ -103,7 +103,7 @@ export interface paths {
         put?: never;
         /**
          * ログインする
-         * @description 成功すると、ログインの状態を持つ Cookie（HttpOnly、SameSite=Lax）を返す。書き込みの API は、送り元（Origin）が画面と同じでないと 403（AU-03）
+         * @description ID とパスワードは本文でだけ受け付け、URL に ? で何か付けた送信は 400（RQ-01）。成功すると、ログインの状態を持つ Cookie（HttpOnly、SameSite=Lax）を返す。書き込みの API は、送り元（Origin）が画面と同じでないと 403（AU-03）
          */
         post: {
             parameters: {

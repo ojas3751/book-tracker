@@ -53,6 +53,23 @@ test("ログアウトすると、ログイン画面に移り、ほかの画面�
   await expect(page).toHaveURL("/login?next=%2Fsettings");
 });
 
+// JavaScript を止めて、画面が動き出す前の状態を作る
+test.describe("画面が動き出す前", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("Enter を押しても送られず、入力が URL に付かない", async ({ page }) => {
+    await page.goto("/login");
+    await page.getByLabel("ID", { exact: true }).fill("dummy-id");
+    await page.getByLabel("パスワード", { exact: true }).fill("dummy-password-e2e");
+    await expect(page.getByRole("button", { name: "ログイン", exact: true })).toBeDisabled();
+
+    await page.getByLabel("パスワード", { exact: true }).press("Enter");
+    // 送信が起きるなら移り始めるだけの時間を待つ
+    await page.waitForTimeout(1000);
+    await expect(page).toHaveURL("/login");
+  });
+});
+
 test.describe("保存した表示の色", () => {
   test.use({
     storageState: {

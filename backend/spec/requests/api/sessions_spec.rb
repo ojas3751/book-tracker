@@ -9,7 +9,7 @@ RSpec.describe "Session API", type: :request do
       tags "session"
       consumes "application/json"
       produces "application/json"
-      description "成功すると、ログインの状態を持つ Cookie（HttpOnly、SameSite=Lax）を返す。書き込みの API は、送り元（Origin）が画面と同じでないと 403（AU-03）"
+      description "ID とパスワードは本文でだけ受け付け、URL に ? で何か付けた送信は 400（RQ-01）。成功すると、ログインの状態を持つ Cookie（HttpOnly、SameSite=Lax）を返す。書き込みの API は、送り元（Origin）が画面と同じでないと 403（AU-03）"
       parameter name: :credentials, in: :body, schema: {
         type: :object,
         properties: {
@@ -223,6 +223,29 @@ RSpec.describe "Session API", type: :request do
       travel 2.minutes
       post "/api/session", params: { login_id: "owner", password: RecordHelpers::TEST_PASSWORD }, as: :json
       expect(response).to have_http_status(:too_many_requests)
+    end
+  end
+
+  describe "URL に付けた送信" do
+    before { user }
+
+    let(:query) { { login_id: "owner", password: RecordHelpers::TEST_PASSWORD }.to_query }
+
+    it "正しい ID とパスワードでも、URL に付けて送るとログインできない" do
+      post "/api/session?#{query}"
+      expect(response).to have_http_status(:bad_request)
+      expect(response.parsed_body.dig("error", "code")).to eq "RQ-01"
+      expect(Session.count).to eq 0
+    end
+
+    it "本文が正しくても、URL に付いていれば断り、記録に値を書かない" do
+      log = capture_rails_log(level: :info) do
+        post "/api/session?#{query}", params: { login_id: "owner", password: RecordHelpers::TEST_PASSWORD }, as: :json
+      end
+      expect(response).to have_http_status(:bad_request)
+      expect(log).to include("RQ-01")
+      expect(log).not_to include(RecordHelpers::TEST_PASSWORD)
+      expect(log).not_to include(CGI.escape(RecordHelpers::TEST_PASSWORD))
     end
   end
 

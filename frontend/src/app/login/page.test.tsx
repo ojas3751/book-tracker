@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import LoginPage from "./page";
 
 // API とページの移動を差し替え、Rails の応答ごとの動きを確かめる
@@ -35,6 +36,13 @@ function fillAndSubmit(id: string, password: string) {
 }
 
 describe("ログイン画面", () => {
+  test("動き出す前の HTML では［ログイン］を押せず、送り方は POST", () => {
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(<LoginPage />);
+    expect(container.querySelector("button[type=submit]")).toHaveProperty("disabled", true);
+    expect(container.querySelector("form")?.getAttribute("method")).toBe("post");
+  });
+
   test("ログインできたら、URL の next の画面に戻る", async () => {
     window.history.replaceState(null, "", "/login?next=%2Fshelf%3Fseries%3D12");
     postMock.mockResolvedValue({ data: loggedIn.data, response: new Response(null, { status: 201 }) });

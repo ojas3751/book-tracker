@@ -170,6 +170,8 @@ AI の読み取りと plan は、`booktracker` の鍵を使って `ai-booktracke
 
 （M1-11 で行う。細かい手順は、そのときに Claude が用意する）
 
+**ID もパスワードも、手元の開発用（`.env` の `OWNER_LOGIN_ID`・`OWNER_PASSWORD`）とは別の値にする。** 開発用の値は、テストの記録などに残ったり、AI の目に触れたりしうるため。同じにすると、そこから本番にログインできる。
+
 パラメータストアに暗号化して（SecureString）入れる。名前は上の表の `/booktracker/owner/login_id` と `/booktracker/owner/password`。Terraform では作らない（作るには、値を変数のファイルなどで Terraform に渡すことになるため）。値は画面に出ないよう、ファイルなどから渡す。
 
 ---

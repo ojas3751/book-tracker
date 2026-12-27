@@ -36,10 +36,12 @@ function fillAndSubmit(id: string, password: string) {
 }
 
 describe("ログイン画面", () => {
-  test("動き出す前の HTML では［ログイン］を押せず、送り方は POST", () => {
+  test("動き出す前の HTML では入力も［ログイン］もできず、読み込み中と出し、送り方は POST", () => {
     const container = document.createElement("div");
     container.innerHTML = renderToString(<LoginPage />);
+    expect(container.querySelectorAll("input:disabled")).toHaveLength(2);
     expect(container.querySelector("button[type=submit]")).toHaveProperty("disabled", true);
+    expect(container.querySelector("button[type=submit]")?.textContent).toBe("読み込んでいます…");
     expect(container.querySelector("form")?.getAttribute("method")).toBe("post");
   });
 

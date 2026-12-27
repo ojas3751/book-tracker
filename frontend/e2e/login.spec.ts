@@ -57,16 +57,11 @@ test("ログアウトすると、ログイン画面に移り、ほかの画面�
 test.describe("画面が動き出す前", () => {
   test.use({ javaScriptEnabled: false });
 
-  test("Enter を押しても送られず、入力が URL に付かない", async ({ page }) => {
+  test("ID もパスワードも入力できず、読み込み中と出る", async ({ page }) => {
     await page.goto("/login");
-    await page.getByLabel("ID", { exact: true }).fill("dummy-id");
-    await page.getByLabel("パスワード", { exact: true }).fill("dummy-password-e2e");
-    await expect(page.getByRole("button", { name: "ログイン", exact: true })).toBeDisabled();
-
-    await page.getByLabel("パスワード", { exact: true }).press("Enter");
-    // 送信が起きるなら移り始めるだけの時間を待つ
-    await page.waitForTimeout(1000);
-    await expect(page).toHaveURL("/login");
+    await expect(page.getByLabel("ID", { exact: true })).toBeDisabled();
+    await expect(page.getByLabel("パスワード", { exact: true })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "読み込んでいます…" })).toBeDisabled();
   });
 });
 

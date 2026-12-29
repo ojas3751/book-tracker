@@ -5,7 +5,8 @@ CI.run do
 
   step "Style: Ruby", "bin/rubocop"
 
-  step "Security: Gem audit", "bin/bundler-audit"
+  # --update で脆弱性の一覧を新しくしてから調べる（古い一覧のままだと、公表されたものを見逃して通る）
+  step "Security: Gem audit", "bin/bundler-audit check --update"
   step "Security: Brakeman code analysis", "bin/brakeman --quiet --no-pager --exit-on-warn --exit-on-error"
 
   step "Tests: RSpec", "env RAILS_ENV=test bundle exec rspec"

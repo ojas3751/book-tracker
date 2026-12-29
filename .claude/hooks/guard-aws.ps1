@@ -34,6 +34,7 @@
 # - bash の for や while など、PowerShell の構文として読めない書き方の中で読む（一部だけ止める）
 # - コンテナの中で読む（docker compose exec api cat …）、.env の値を表示するコマンド（docker compose config など）
 # - python や node の -e、switch -File、docker run --env-file のように、ほかの道具やオプションにファイルを渡して読む
+# - 手元の秘密のファイルを、. ./.env や $(<.env) で読み込む、cd のあとに < で渡す、$(…) を含むパスで指す
 #
 # Claude Code の PreToolUse フックとして呼ばれる。
 #   exit 0 -> そのまま実行を許可
@@ -568,6 +569,8 @@ function Get-SearchPattern($call, [string]$name) {
             if (-not $e.Argument) { $i++ }
         }
     } elseif ($name -in 'grep', 'egrep', 'fgrep', 'rg') {
+        # -e や -f は後ろに書いてもよいので、先に全部の引数を調べる
+        if (@($elements | Where-Object { $_.Extent.Text -cmatch '^-[a-zA-Z]*[ef]' -or $_.Extent.Text -match '^--(regexp|file)' }).Count) { return }
         for ($i = 0; $i -lt $elements.Count; $i++) {
             $text = $elements[$i].Extent.Text
             if ($text -eq '--') { return $elements[$i + 1] }
@@ -833,7 +836,10 @@ function Assert-NoBulkRead($ast, [string]$base, [int]$nest, $inherited, [bool]$i
         $movesFolder = $name -eq 'findstr' -and @(Get-AstWords @($c.CommandElements | Select-Object -Skip 1) |
             Where-Object { ("$_" -replace '["'']', '' -replace '^//', '/') -match '^[/-][a-z/-]*d:.' }).Count
         if (($name -match $readers -or $name -match $argReaders) -and -not $movesFolder) {
-            $paths = @((Get-Target $c (Get-SearchPattern $c $name)).Paths)
+            $pattern = Get-SearchPattern $c $name
+            # findstr x,* のようなコンマでつないだ形は、外のコマンドには別々の引数で渡りうるので、丸ごとは外さない
+            if ($name -notin 'Select-String', 'sls' -and $pattern -is [Management.Automation.Language.ArrayLiteralAst]) { $pattern = $null }
+            $paths = @((Get-Target $c $pattern).Paths)
             if ($paths.Count -and (Test-AnyReach $paths $base 0)) { Deny $reasonState }
         }
         # pwsh -c "..." のように、別のシェルに渡す文字は、あとで中を調べる

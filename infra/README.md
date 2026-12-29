@@ -252,6 +252,8 @@ terraform -chdir=infra plan -refresh=false
 - RDS の証明書で `VERIFY_IDENTITY` が通ること（手元の MySQL は証明書の名前が RDS と違うので、`VERIFY_CA` で確かめた）
 - 作業者のユーザーに、`booktracker-` のバケットへの書き込みと、EC2 へのコマンドの送信（Run Command）が許されていること
 - MFA の一時的な鍵で、Terraform が作る・消すところまで通ること（プロファイル `booktracker` を指定したままでも、環境変数の鍵が先に使われること）
+- nginx のエラーの記録（EC2 の中の `/var/log/nginx/error.log`）に何が残るか。接続元の IP と URL が入りうるので、確かめて要件定義書 7.6 に書く
+- ログアウトしたあとに `stop.ps1` を打つと、ログインの記録が 0 件になり、件数の確認で止まる見込み。実物で確かめて、直すかを決める
 
 ---
 
@@ -259,7 +261,7 @@ terraform -chdir=infra plan -refresh=false
 
 - **state ファイル**（`terraform.tfstate`）は、Terraform が「何を作ったか」を覚えておくファイル。各フォルダにでき、`.gitignore` 済み。**消すと destroy できなくなる**ので、手で消さない
 - **Amazon Linux の版は固定している**（[.amazon-linux-version](../.amazon-linux-version)）。上げるときはこのファイルを書き換える。Rails の部品を組み立てる Docker（`scripts/aws/build/`）も同じファイルを読む。同じ番号の Amazon Linux には、Linux カーネルの版の違うイメージが並んでいるので、カーネルの版は `variables.tf` の `kernel_version` で選ぶ
-- **1時間ほぼ何もしないと、EC2 は自動で終了する**（`alarm.tf`）。そのときはメールが届く。**RDS は終了されずに動き続ける**ので、気づいたら destroy する
+- **1時間ほぼ何もしないと、EC2 は自動で終了する**（`alarm.tf`）。そのときはメールが届く。**RDS は終了されずに動き続ける**（料金がかかる）。気づいたら、`terraform destroy` を直接打たずに、`scripts/aws/start.ps1` でサーバーを作り直してから `scripts/aws/stop.ps1` を打つ（直接 destroy すると、DB が S3 に退避されないまま消える）
 - **SSH の入口は開けていない。** サーバーに入るのは Session Manager だけ
 - **HTTPS は当面使わない**（要件定義書 7.4）。セキュリティグループで開けているのは 80番だけ
 - **エラーの記録**は、Rails が `/var/log/booktracker/rails.log` に書き、CloudWatch エージェントが `/booktracker/rails` に送る。nginx のアクセスの記録は残さない

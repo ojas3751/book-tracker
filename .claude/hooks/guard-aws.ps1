@@ -3,6 +3,8 @@
 # - AWS のコマンド：下の $awsAllowed にあるサービスと操作（読み取り）だけを通し、ほかは止める
 # - 読み取り専用以外のプロファイルの使用、認証情報の直接指定
 # - 秘密情報の入ったファイル（~/.aws の中、Terraform の state と tfvars）を扱うこと
+# - 手元の秘密の値が入るファイル（.env、Rails の鍵、E2E テストのログインの状態）の中身を読むこと
+#   （state と違い、名前が文章に出るだけなら止めない。.env.example と、Git で公開している frontend/.env.development は読める）
 #
 # Terraform と AWS の操作は「危ないものを並べて止める」のではなく「通してよいものを並べて、ほかは止める」形にしている。
 # 並べ忘れたときに、通ってしまうのではなく、止まる側に倒れるようにするため。
@@ -12,7 +14,8 @@
 #
 # AI が使ってよいのは、読み取り専用のロールに切り替えるプロファイル（下の $readonlyProfile）だけ。
 # そのロールには、このアプリのパラメータの値と DB のバックアップを読むことの禁止を付けている（infra/ai-readonly-deny.json）。
-# ほかのアプリの値は読めてしまうので、値を表示させないために、このフックでも止める。
+# ほかのアプリの値は読めてしまう。このフックが止めるのはパラメータの値の復号（--with-decryption）だけで、
+# 暗号化していない値（String のパラメータ）は通る。
 #
 # settings.json の deny は「コマンドの先頭一致」なので、`terraform -chdir=infra apply`
 # のように途中にオプションが挟まるとすり抜ける。こちらはコマンド全体を調べる本命の歯止め。
@@ -29,6 +32,7 @@
 # - 秘密情報の入ったファイルの一覧を、自作の関数や、このフックの知らないコマンドに渡して読む
 # - 秘密情報のあるフォルダの場所を、中身の分からない変数（関数の引数や、コマンドの結果を入れたもの）で渡して読む
 # - bash の for や while など、PowerShell の構文として読めない書き方の中で読む（一部だけ止める）
+# - コンテナの中で読む（docker compose exec api cat …）、.env の値を表示するコマンド（docker compose config など）
 #
 # Claude Code の PreToolUse フックとして呼ばれる。
 #   exit 0 -> そのまま実行を許可
@@ -341,12 +345,12 @@ AI はコマンド経由でプロファイルを使うだけで、キーの中�
 使うプロファイルは CLAUDE.md の「決まった書き方」にあります。ほかのことを知りたいときは、ユーザーに聞いてください。
 '@
 $reasonState = @'
-[ブロック] Terraform の state と tfvars のファイルを読みうる操作は、AI には実行させません。
+[ブロック] 秘密情報の入ったファイル（Terraform の state と tfvars、手元の .env や鍵のファイル）を読みうる操作は、AI には実行させません。
 
-state と tfvars には、自宅の IP などが平文で入っています。
+state と tfvars には自宅の IP などが、.env や鍵のファイルには手元のパスワードや鍵が、平文で入っています。
 （DB のパスワードと Rails の秘密の鍵は state に残さない作りですが、実物ではまだ確かめていません。）
-何が作られているかは terraform state list で見られます。
-infra の中を検索したいときは、Grep ツールか git grep（.gitignore に書いたファイルを読まない）を使ってください。
+何が作られているかは terraform state list で、.env に書く項目は .env.example で見られます。
+フォルダの中を検索したいときは、Grep ツールか git grep（.gitignore に書いたファイルを読まない）を使ってください。
 ほかの形が要るときは、ユーザーに聞いてください（CLAUDE.md の「決まった書き方」）。
 '@
 $reasonFindstr = @'
@@ -359,6 +363,9 @@ $stateFiles = 'terraform.tfstate', 'terraform.tfstate.backup', 'terraform.tfvars
 
 # ワイルドカードを使った名前が、$targets のどれかに当たるか
 function Test-Wildcard([string]$pattern, [string[]]$targets) {
+    # jq の .[] や .items[].name の空の [] は、ワイルドカードとして数えない（gh の --jq を止めないため）。
+    # PowerShell では、そのまま書くと誤りになる形で、ファイルは読めない
+    $pattern = $pattern -replace '\[\](?=$|\.|\[)', ''
     if ($pattern -notmatch '[*?\[]') { return $false }
     foreach ($t in $targets) { try { if ($t -like $pattern) { return $true } } catch { return $true } }
     return $false
@@ -395,6 +402,24 @@ $secretFiles = @(
     "$homeDir/.aws/credentials"
     "$homeDir/.aws/config"
 ) -replace '\\', '/'
+
+# 手元の秘密の値が入るファイル。無いファイルは読めないので、今あるものだけを数える。
+# .env.example（見本）と frontend/.env.development（Git で公開している設定）は含めない
+$localSecrets = @(
+    foreach ($dir in $repoRoot, "$repoRoot/backend", "$repoRoot/frontend") {
+        (Get-ChildItem -LiteralPath $dir -Filter '.env*' -File -Force -ErrorAction SilentlyContinue).FullName
+    }
+    foreach ($dir in "$repoRoot/backend/config/credentials", "$repoRoot/frontend/playwright/.auth") {
+        (Get-ChildItem -LiteralPath $dir -File -Force -ErrorAction SilentlyContinue).FullName
+    }
+    foreach ($file in "$repoRoot/backend/config/master.key", "$repoRoot/backend/tmp/local_secret.txt") {
+        if (Test-Path -LiteralPath $file) { $file }
+    }
+) -replace '\\', '/'
+$localSecrets = @($localSecrets | Where-Object { $_ -and $_ -notmatch '/\.env\.example$|/frontend/\.env\.development$' })
+$secretFiles = @($secretFiles) + $localSecrets
+# 名前で絞り込む検索（rg -g、git grep --no-index）で、狙われうる名前
+$secretNames = @($stateFiles) + @($localSecrets | ForEach-Object { ($_ -split '/')[-1] })
 
 $homeVariable = '^(~|\$HOME|\$\{HOME\}|\$env:USERPROFILE|\$\{env:USERPROFILE\}|\$env:HOME)(?=$|[\\/])'
 $repoVariable = '^(\$env:CLAUDE_PROJECT_DIR|\$\{?CLAUDE_PROJECT_DIR\}?)(?=$|[\\/])'
@@ -655,7 +680,7 @@ function Assert-Search($call, [string]$name, [string]$base) {
             if (-not $glob -or $glob.StartsWith('!')) { continue }
             $leaf = ($glob -split '/')[-1]
             $folder = if ($glob -match '^([^*?\[]+)/') { $Matches[1] } else { '.' }
-            if (($leaf -in $stateFiles -or (Test-Wildcard $leaf $stateFiles)) -and (Test-Reach $folder $base 99)) { $ignoreOff = 1 }
+            if (($leaf -in $secretNames -or (Test-Wildcard $leaf $secretNames)) -and (Test-Reach $folder $base 99)) { $ignoreOff = 1 }
         }
         if (-not $ignoreOff) { return }
     } elseif ($name -eq 'grep') {
@@ -701,7 +726,7 @@ function Assert-Search($call, [string]$name, [string]$base) {
             # -- の後ろは対象のパス。ワイルドカードは / もまたぐので、最後の名前だけで調べる
             foreach ($p in $words[($split + 1)..($words.Count - 1)]) {
                 $leaf = ($p -split '/')[-1]
-                if ($leaf -match '[*?\[]' ? (Test-Wildcard $leaf $stateFiles) : (Test-Reach $p $base 99)) { Deny $reasonState }
+                if ($leaf -match '[*?\[]' ? (Test-Wildcard $leaf $secretNames) : (Test-Reach $p $base 99)) { Deny $reasonState }
             }
             return
         }
@@ -768,8 +793,9 @@ function Assert-NoBulkRead($ast, [string]$base, [int]$nest, $inherited, [bool]$i
         }
         Assert-Search $c $name $base
         if (Test-Lister $c $base) { $null = $script:listers.Add($c.Extent.StartOffset) }
-        # cat infra/* のように、読むコマンドに直接渡す形
-        if ($name -match $readers) {
+        # cat infra/* のように、読むコマンドに直接渡す形。
+        # findstr の /d: は探すフォルダを変えるので、ここでは今のフォルダとして調べない（上の Assert-Search が調べる）
+        if ($name -match $readers -and -not ($name -eq 'findstr' -and $c.Extent.Text -match '\s["'']?[/-][a-zA-Z/-]*d:')) {
             $paths = @((Get-Target $c).Paths)
             if ($paths.Count -and (Test-AnyReach $paths $base 0)) { Deny $reasonState }
         }

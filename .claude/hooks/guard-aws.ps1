@@ -3,6 +3,8 @@
 # - AWS のコマンド：下の $awsAllowed にあるサービスと操作（読み取り）だけを通し、ほかは止める
 # - 読み取り専用以外のプロファイルの使用、認証情報の直接指定
 # - 秘密情報の入ったファイル（~/.aws の中、Terraform の state と tfvars）を扱うこと
+# - 手元の秘密の値が入るファイル（.env、Rails の鍵、E2E テストのログインの状態）の中身を読むこと
+#   （state と違い、名前が文章に出るだけなら止めない。.env.example と、Git で公開している frontend/.env.development は読める）
 #
 # Terraform と AWS の操作は「危ないものを並べて止める」のではなく「通してよいものを並べて、ほかは止める」形にしている。
 # 並べ忘れたときに、通ってしまうのではなく、止まる側に倒れるようにするため。
@@ -12,7 +14,8 @@
 #
 # AI が使ってよいのは、読み取り専用のロールに切り替えるプロファイル（下の $readonlyProfile）だけ。
 # そのロールには、このアプリのパラメータの値と DB のバックアップを読むことの禁止を付けている（infra/ai-readonly-deny.json）。
-# ほかのアプリの値は読めてしまうので、値を表示させないために、このフックでも止める。
+# ほかのアプリの値は読めてしまう。このフックが止めるのはパラメータの値の復号（--with-decryption）だけで、
+# 暗号化していない値（String のパラメータ）は通る。
 #
 # settings.json の deny は「コマンドの先頭一致」なので、`terraform -chdir=infra apply`
 # のように途中にオプションが挟まるとすり抜ける。こちらはコマンド全体を調べる本命の歯止め。
@@ -29,6 +32,9 @@
 # - 秘密情報の入ったファイルの一覧を、自作の関数や、このフックの知らないコマンドに渡して読む
 # - 秘密情報のあるフォルダの場所を、中身の分からない変数（関数の引数や、コマンドの結果を入れたもの）で渡して読む
 # - bash の for や while など、PowerShell の構文として読めない書き方の中で読む（一部だけ止める）
+# - コンテナの中で読む（docker compose exec api cat …）、.env の値を表示するコマンド（docker compose config など）
+# - python や node の -e、switch -File、docker run --env-file のように、ほかの道具やオプションにファイルを渡して読む
+# - 手元の秘密のファイルを、. ./.env や $(<.env) で読み込む、cd のあとに < で渡す、$(…) を含むパスで指す
 #
 # Claude Code の PreToolUse フックとして呼ばれる。
 #   exit 0 -> そのまま実行を許可
@@ -341,12 +347,12 @@ AI はコマンド経由でプロファイルを使うだけで、キーの中�
 使うプロファイルは CLAUDE.md の「決まった書き方」にあります。ほかのことを知りたいときは、ユーザーに聞いてください。
 '@
 $reasonState = @'
-[ブロック] Terraform の state と tfvars のファイルを読みうる操作は、AI には実行させません。
+[ブロック] 秘密情報の入ったファイル（Terraform の state と tfvars、手元の .env や鍵のファイル）を読みうる操作は、AI には実行させません。
 
-state と tfvars には、自宅の IP などが平文で入っています。
+state と tfvars には自宅の IP などが、.env や鍵のファイルには手元のパスワードや鍵が、平文で入っています。
 （DB のパスワードと Rails の秘密の鍵は state に残さない作りですが、実物ではまだ確かめていません。）
-何が作られているかは terraform state list で見られます。
-infra の中を検索したいときは、Grep ツールか git grep（.gitignore に書いたファイルを読まない）を使ってください。
+何が作られているかは terraform state list で、.env に書く項目は .env.example で見られます。
+フォルダの中を検索したいときは、Grep ツールか git grep（.gitignore に書いたファイルを読まない）を使ってください。
 ほかの形が要るときは、ユーザーに聞いてください（CLAUDE.md の「決まった書き方」）。
 '@
 $reasonFindstr = @'
@@ -359,6 +365,9 @@ $stateFiles = 'terraform.tfstate', 'terraform.tfstate.backup', 'terraform.tfvars
 
 # ワイルドカードを使った名前が、$targets のどれかに当たるか
 function Test-Wildcard([string]$pattern, [string[]]$targets) {
+    # jq の .[] や .items[]?.name の空の [] は、ワイルドカードとして数えない（gh の --jq を止めないため）。
+    # 後ろに [ を挟まない ] があるもの（bash で []] や [].] と書く形）は、ワイルドカードとして数える
+    $pattern = $pattern -replace '\[\]\??(?=$|\.|\[)(?![^\[]*\])', ''
     if ($pattern -notmatch '[*?\[]') { return $false }
     foreach ($t in $targets) { try { if ($t -like $pattern) { return $true } } catch { return $true } }
     return $false
@@ -395,6 +404,24 @@ $secretFiles = @(
     "$homeDir/.aws/credentials"
     "$homeDir/.aws/config"
 ) -replace '\\', '/'
+
+# 手元の秘密の値が入るファイル。無いファイルは読めないので、今あるものだけを数える。
+# .env.example（見本）と frontend/.env.development（Git で公開している設定）は含めない
+$localSecrets = @(
+    foreach ($dir in $repoRoot, "$repoRoot/backend", "$repoRoot/frontend") {
+        (Get-ChildItem -LiteralPath $dir -Filter '.env*' -File -Force -ErrorAction SilentlyContinue).FullName
+    }
+    foreach ($dir in "$repoRoot/backend/config/credentials", "$repoRoot/frontend/playwright/.auth") {
+        (Get-ChildItem -LiteralPath $dir -File -Force -ErrorAction SilentlyContinue).FullName
+    }
+    foreach ($file in "$repoRoot/backend/config/master.key", "$repoRoot/backend/tmp/local_secret.txt") {
+        if (Test-Path -LiteralPath $file) { $file }
+    }
+) -replace '\\', '/'
+$localSecrets = @($localSecrets | Where-Object { $_ -and $_ -notmatch '/\.env\.example$|/frontend/\.env\.development$' })
+$secretFiles = @($secretFiles) + $localSecrets
+# 名前で絞り込む検索（rg -g、git grep --no-index）で、狙われうる名前
+$secretNames = @($stateFiles) + @($localSecrets | ForEach-Object { ($_ -split '/')[-1] })
 
 $homeVariable = '^(~|\$HOME|\$\{HOME\}|\$env:USERPROFILE|\$\{env:USERPROFILE\}|\$env:HOME)(?=$|[\\/])'
 $repoVariable = '^(\$env:CLAUDE_PROJECT_DIR|\$\{?CLAUDE_PROJECT_DIR\}?)(?=$|[\\/])'
@@ -508,10 +535,11 @@ function Get-PathValues($node) {
 }
 
 $valueParams = '^-(Pattern|Filter|Include|Exclude|Depth|Encoding|Context|Property|First|Last|TotalCount|Tail|ErrorAction|ea)$'
-# コマンドの引数を、対象のパスと絞り込みに分ける
-function Get-Target($call) {
+# コマンドの引数を、対象のパスと絞り込みに分ける。$skip の引数（検索の語）は、どちらにも数えない
+function Get-Target($call, $skip = $null) {
     $paths = @(); $filters = @(); $previous = ''
     foreach ($e in @($call.CommandElements | Select-Object -Skip 1)) {
+        if ($null -ne $skip -and [object]::ReferenceEquals($e, $skip)) { $previous = ''; continue }
         $value = $e
         if ($e -is [Management.Automation.Language.CommandParameterAst]) {
             $previous = "-$($e.ParameterName)"
@@ -525,6 +553,38 @@ function Get-Target($call) {
         $previous = ''
     }
     @{ Paths = $paths; Filters = $filters }
+}
+
+# 検索のコマンドの、検索の語にあたる引数。Select-String .env や git ls-files | sls .env を、.env を読む形と取り違えないため。
+# -Pattern や -e があるとき、知らないオプションがあって見分けられないときは、何も返さない（どの引数もファイルとみなす）
+function Get-SearchPattern($call, [string]$name) {
+    $elements = @($call.CommandElements | Select-Object -Skip 1)
+    if ($name -in 'Select-String', 'sls') {
+        if (@($elements | Where-Object { $_ -is [Management.Automation.Language.CommandParameterAst] -and $_.ParameterName -like 'patt*' }).Count) { return }
+        for ($i = 0; $i -lt $elements.Count; $i++) {
+            $e = $elements[$i]
+            if ($e -isnot [Management.Automation.Language.CommandParameterAst]) { return $e }
+            if ($e.ParameterName -match '^(SimpleMatch|CaseSensitive|Quiet|List|NotMatch|AllMatches|Raw|NoEmphasis)$') { continue }
+            if ($e.ParameterName -notmatch '^(Path|LiteralPath|Encoding|Context|Culture|Include|Exclude)$') { return }
+            if (-not $e.Argument) { $i++ }
+        }
+    } elseif ($name -in 'grep', 'egrep', 'fgrep', 'rg') {
+        # -e や -f は後ろに書いてもよいので、先に全部の引数を調べる
+        if (@($elements | Where-Object { $_.Extent.Text -cmatch '^-[a-zA-Z]*[ef]' -or $_.Extent.Text -match '^--(regexp|file)' }).Count) { return }
+        for ($i = 0; $i -lt $elements.Count; $i++) {
+            $text = $elements[$i].Extent.Text
+            if ($text -eq '--') { return $elements[$i + 1] }
+            if ($text -cmatch '^-[niRrlcvoHhwxEFPqsIuSU]+$' -or $text -match '^--(color|include|exclude|exclude-dir)=' -or
+                $text -match '^--(recursive|ignore-case|line-number|files-with-matches)$') { continue }
+            if ($text -like '-*') { return }
+            return $elements[$i]
+        }
+    } elseif ($name -eq 'findstr') {
+        $texts = @($elements | ForEach-Object { $_.Extent.Text -replace '["'']', '' -replace '^//', '/' })
+        # /c: は検索の語を、/g: は検索の語のファイルを指定するので、残りはすべてファイル
+        if (@($texts -match '^[/-][a-z/-]*[cg]:').Count) { return }
+        for ($i = 0; $i -lt $elements.Count; $i++) { if ($texts[$i] -notmatch '^[/-]') { return $elements[$i] } }
+    }
 }
 
 # 検索のコマンドの対象。検索の語やオプションの値と区別するため、実在するパスだけを数える（無ければ、今のフォルダの全体が対象）
@@ -552,6 +612,8 @@ function Get-FindScope([string[]]$words) {
 
 $readers = '^(Select-String|sls|findstr|[ef]?grep|Get-Content|gc|cat|type|more|less|head|tail|Format-Hex|fhx|strings|xxd|base64|awk|sed)$'
 $readMethods = '^(ReadAllText|ReadAllLines|ReadAllBytes|ReadLines|OpenText|OpenRead)$'
+# 引数にファイルを直接書いたときだけ調べるもの。$readers に足すと、一覧を | で受け取る sort なども止まるので分ける
+$argReaders = '^(rg|diff|fc|cut|nl|tac|od|sort|source|jq|Import-Csv|ipcsv)$'
 
 # ファイルの中身を読むもの（コマンドか、.NET の ReadAllText など）か。
 # find -exec cat、xargs cat、iex "cat ..." のように、引数の中で読むコマンドを使うものも数える
@@ -655,7 +717,7 @@ function Assert-Search($call, [string]$name, [string]$base) {
             if (-not $glob -or $glob.StartsWith('!')) { continue }
             $leaf = ($glob -split '/')[-1]
             $folder = if ($glob -match '^([^*?\[]+)/') { $Matches[1] } else { '.' }
-            if (($leaf -in $stateFiles -or (Test-Wildcard $leaf $stateFiles)) -and (Test-Reach $folder $base 99)) { $ignoreOff = 1 }
+            if (($leaf -in $secretNames -or (Test-Wildcard $leaf $secretNames)) -and (Test-Reach $folder $base 99)) { $ignoreOff = 1 }
         }
         if (-not $ignoreOff) { return }
     } elseif ($name -eq 'grep') {
@@ -701,7 +763,7 @@ function Assert-Search($call, [string]$name, [string]$base) {
             # -- の後ろは対象のパス。ワイルドカードは / もまたぐので、最後の名前だけで調べる
             foreach ($p in $words[($split + 1)..($words.Count - 1)]) {
                 $leaf = ($p -split '/')[-1]
-                if ($leaf -match '[*?\[]' ? (Test-Wildcard $leaf $stateFiles) : (Test-Reach $p $base 99)) { Deny $reasonState }
+                if ($leaf -match '[*?\[]' ? (Test-Wildcard $leaf $secretNames) : (Test-Reach $p $base 99)) { Deny $reasonState }
             }
             return
         }
@@ -768,9 +830,16 @@ function Assert-NoBulkRead($ast, [string]$base, [int]$nest, $inherited, [bool]$i
         }
         Assert-Search $c $name $base
         if (Test-Lister $c $base) { $null = $script:listers.Add($c.Extent.StartOffset) }
-        # cat infra/* のように、読むコマンドに直接渡す形
-        if ($name -match $readers) {
-            $paths = @((Get-Target $c).Paths)
+        # cat infra/* のように、読むコマンドに直接渡す形。
+        # findstr の /d: は探すフォルダを変えるので、ここでは今のフォルダとして調べない（上の Assert-Search が調べる）。
+        # /d: と数えるのはスイッチの引数だけ（検索の語の中の /d: は数えない）
+        $movesFolder = $name -eq 'findstr' -and @(Get-AstWords @($c.CommandElements | Select-Object -Skip 1) |
+            Where-Object { ("$_" -replace '["'']', '' -replace '^//', '/') -match '^[/-][a-z/-]*d:.' }).Count
+        if (($name -match $readers -or $name -match $argReaders) -and -not $movesFolder) {
+            $pattern = Get-SearchPattern $c $name
+            # findstr x,* のようなコンマでつないだ形は、外のコマンドには別々の引数で渡りうるので、丸ごとは外さない
+            if ($name -notin 'Select-String', 'sls' -and $pattern -is [Management.Automation.Language.ArrayLiteralAst]) { $pattern = $null }
+            $paths = @((Get-Target $c $pattern).Paths)
             if ($paths.Count -and (Test-AnyReach $paths $base 0)) { Deny $reasonState }
         }
         # pwsh -c "..." のように、別のシェルに渡す文字は、あとで中を調べる
@@ -785,6 +854,13 @@ function Assert-NoBulkRead($ast, [string]$base, [int]$nest, $inherited, [bool]$i
                 }
             }
         }
+    }
+
+    # [IO.File]::ReadAllText(".env") のように、.NET の機能で直接読む形
+    foreach ($m in $ast.FindAll({ $args[0] -is [Management.Automation.Language.InvokeMemberExpressionAst] }, $true)) {
+        if ($m.Member.Extent.Text -notmatch $readMethods) { continue }
+        $paths = @(foreach ($a in $m.Arguments) { if ($a) { Get-PathValues $a } })
+        if ($paths.Count -and (Test-AnyReach $paths $base 0)) { Deny $reasonState }
     }
 
     if ($script:listers.Count) {
@@ -825,6 +901,13 @@ if (-not $cwd) { $cwd = (Get-Location).Path }
 $script:values = @{}
 $cwd = @(Resolve-PathParts $cwd $repoRoot) -join '/'
 Assert-NoBulkRead $ast $cwd 0 @{} ($toolName -eq 'Bash')
+
+# cat < .env のような bash の入力の切り替えは、PowerShell の構文として読めないので、< の後ろを文字で調べる
+if ($parseErrors.Count) {
+    foreach ($m in [regex]::Matches($plain, '(?<![<\d])<[^\S\r\n]*["'']?([^\s"''<>|;&()]+)')) {
+        if (Test-Reach $m.Groups[1].Value $cwd 0) { Deny $reasonState }
+    }
+}
 
 # bash の for や while は PowerShell の構文として読めないので、find で一覧を作って読む形を文字で調べる。
 # find ... | head のように、名前の一覧を受け取るだけのものは数えない

@@ -40,7 +40,7 @@ Issue と PR には **種類を1つ**、**領域を1つ以上**付ける。
 | `infra/persistent/` | AWS の設計図のうち、消さないもの（S3 バケット、エラーの記録の置き場、Rails の秘密の鍵） |
 | `scripts/aws/` | AWS に載せるスクリプト（作業の始め `start.ps1`、途中の入れ替え `deploy.ps1`、作業の終わり `stop.ps1`）。apply・destroy と S3 への書き込みを含むので、ユーザーが打つ。使い方は `infra/README.md` |
 | `.amazon-linux-version` | EC2 と、Rails の部品を組み立てる Docker が使う Amazon Linux の版。ここにだけ書く |
-| `.claude/hooks/guard-aws.ps1` | Claude に AWS の実物を変える操作をさせないフック（`.claude/settings.json` で使う） |
+| `.claude/hooks/guard-aws.ps1` | Claude に AWS の実物を変える操作と、秘密情報の入ったファイル（`~/.aws`、state と tfvars、手元の `.env` や鍵のファイル）を読む操作をさせないフック（`.claude/settings.json` で使う） |
 
 ---
 

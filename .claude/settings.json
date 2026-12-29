@@ -13,6 +13,12 @@
       "Read(**/.env.local)",
       "Read(**/.env.*.local)",
       "Read(**/.env.production)",
+      "Read(**/.env.test)",
+      "Read(**/.env.staging)",
+      "Read(/.env.development)",
+      "Read(/backend/.env.development)",
+      "Read(**/local_secret.txt)",
+      "Read(**/playwright/.auth/**)",
       "Read(**/master.key)",
       "Read(**/config/credentials/**)"
     ]

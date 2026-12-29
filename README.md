@@ -49,6 +49,15 @@ docker compose up -d
 docker compose exec api bin/rails db:prepare
 ```
 
+初回だけ、ログインするユーザーを作ります。`.env.example` を `.env` という名前で写し（`.env` はコミットしません）、`OWNER_LOGIN_ID` と `OWNER_PASSWORD`（12文字以上）を書いてから、次を実行します。
+
+```powershell
+# .env を読み直すために、コンテナを作り直す
+docker compose up -d
+
+docker compose exec api bin/rails owner:setup
+```
+
 `http://127.0.0.1:3000/up` を開いて、緑の画面が出れば Rails が動いています。
 
 ```powershell

@@ -13,10 +13,13 @@
 #   /out/build-info.json   組み立てたときの Amazon Linux と Ruby の版（EC2 で照らし合わせる）
 set -euo pipefail
 
-rm -rf /build/app
-mkdir -p /build/app
-cp -a /src/. /build/app/
-cd /build/app
+# EC2 で動かす場所（remote/common.sh の APP_DIR）と同じ場所で組み立てる。
+# 下の bootsnap の下ごしらえの結果は、ファイルの場所ごとに記録されるので、場所が違うと使われない
+app_dir=/opt/booktracker/app
+rm -rf "$app_dir"
+mkdir -p "$app_dir"
+cp -a /src/. "$app_dir/"
+cd "$app_dir"
 
 # 本番で使う部品だけを、アプリのフォルダの中（vendor/bundle）に入れる。
 # deployment モードは Gemfile.lock と食い違えば止まる（手元で試した版と同じものだけを入れる）
@@ -28,8 +31,8 @@ bundle install --jobs 4 --retry 3
 # 起動を速くするための下ごしらえ（Rails の標準の手順）
 bundle exec bootsnap precompile --gemfile app/ lib/ config/
 
-# 組み立ての途中のファイルは運ばない
-rm -rf vendor/bundle/ruby/*/cache vendor/bundle/ruby/*/build_info tmp/cache log/*.log
+# 組み立ての途中のファイルは運ばない（tmp/cache は bootsnap の下ごしらえの結果なので運ぶ）
+rm -rf vendor/bundle/ruby/*/cache vendor/bundle/ruby/*/build_info log/*.log
 find vendor/bundle -name '*.o' -delete
 
 mkdir -p bin-tools

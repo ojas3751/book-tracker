@@ -2,7 +2,7 @@
 
 このアプリを AWS の上で動かすための、**サーバーやネットワークの設計図**。Terraform という道具が、この設計図のとおりに AWS の上へ作ったり、消したりする。
 
-> **いまは M1-10（設計図と、載せるスクリプトを書いた）まで。** まだ AWS には何も作っていない。実際に AWS に置いて確かめるのは M1-11（[実装計画](../docs/implementation-plan.md) の 3.6.1）。載せるスクリプトは [scripts/aws/](../scripts/aws/) にあり、使い方は下の「作業の始めと終わり」。構成を決めた理由は [要件定義書](../docs/requirements.md) の 7.4。
+> **AWS に置いて動くことは確かめた（2026-12-30、M1-11）。** 確かめたことと、まだのことは、下の「作業の始めと終わり」にまとめた。サーバーと DB は作業のたびに作って消す。載せるスクリプトは [scripts/aws/](../scripts/aws/) にあり、使い方は下の「作業の始めと終わり」。構成を決めた理由は [要件定義書](../docs/requirements.md) の 7.4。
 
 AWS のアカウントと、費用の安全装置（予算の通知、夜間の停止など）は、ほかのアプリと共用している（要件定義書 7.1、7.4）。
 
@@ -43,7 +43,7 @@ AWS のアカウントと、費用の安全装置（予算の通知、夜間の�
 | [alarm.tf](alarm.tf) | 1時間ほぼ何もしていなければ EC2 を終了するアラーム | 無料枠の範囲 |
 | [outputs.tf](outputs.tf) | 作った後に表示する値（URL、サーバーに入るコマンド、載せるスクリプトが使う名前） | — |
 
-動かしている間の料金は、約 $0.05/時の見込み（未確認。M1-11 で確かめる）。
+動かしている間の料金は、約 $0.05/時の見込み（未確認。請求の金額は、まだ確かめていない）。
 
 読む順番のおすすめ：`network.tf` → `security.tf` → `iam.tf` → `ec2.tf` → `rds.tf` → `persistent.tf` → `alarm.tf`。外側（ネットワーク）から内側（サーバーとデータベース）へ向かう順になっている。
 
@@ -93,6 +93,19 @@ AWS に作るものの名前は `booktracker-` で始める（パラメータス
 
 ## 最初に1回だけやること
 
+### どこで打つか
+
+| 場所 | 開き方 | そこでやること |
+| --- | --- | --- |
+| **PowerShell 7（エディタの外）** | スタートメニューで「PowerShell 7」を検索して開き、最初に `cd <このリポジトリのフォルダ>` を打つ | この文書の `powershell` のコマンド |
+| **ブラウザ** | AWS のコンソールに管理者として入り、右上のリージョンを**東京**にする | コンソールの操作 |
+
+アクセスキー、MFA の6桁、自分の IP、アカウント ID（12桁の数字）は、AI との会話に貼らない。
+
+### 0. 予算を確かめる（ブラウザ）
+
+コンソールのいちばん上の検索欄に `Budgets` と入れて開き、$5 の予算があって、通知先に自分のメールアドレスが入っていることを確かめる。
+
 ### 1. 自分の IP を書いたファイルを作る
 
 自分の IP を調べる:
@@ -104,7 +117,8 @@ AWS に作るものの名前は `booktracker-` で始める（パラメータス
 見本をコピーして、`my_ip_cidr` を「調べた IP/32」に書き換える:
 
 ```powershell
-Copy-Item infra/terraform.tfvars.example infra/terraform.tfvars
+Copy-Item infra/terraform.tfvars.example infra/terraform.tfvars   # すでにあるときは打たない（上書きされる）
+notepad infra\terraform.tfvars
 ```
 
 `terraform.tfvars` は `.gitignore` に入っているので、コミットされない。**家の IP は変わることがある。** ページが開けなくなったら、調べ直して書き換え、apply し直す。IP は画面に出ないようにしてあるので、apply の一覧には `(sensitive value)` とだけ出る。
@@ -116,7 +130,7 @@ terraform -chdir=infra/persistent init
 terraform -chdir=infra init
 ```
 
-AWS プロバイダをダウンロードする。AWS には何も作らない。
+AWS プロバイダをダウンロードする。AWS には何も作らない。どちらも `Terraform has been successfully initialized!` と出れば成功。
 
 ### 3. 作業者ユーザーと、読み取り専用のロールを作る
 
@@ -152,6 +166,12 @@ source_profile = booktracker
 region = ap-northeast-1
 ```
 
+**補足（打ち方）**
+
+- 1・5・6 で貼る JSON は、PowerShell でクリップボードに入れると間違いが少ない：`Get-Content -Raw -Encoding utf8 <ファイル> | Set-Clipboard`
+- 7 で聞かれる2つのキーは、4 の画面からコピーする。シークレットキーはその画面でしか見られないので、登録が終わるまで開いておく。CSV はダウンロードしない
+- 8 のあと、`aws sts get-caller-identity --profile booktracker-readonly --query Arn --output text` の結果に `assumed-role/ai-booktracker-readonly` が含まれれば成功（この行にはアカウント ID が入るので、貼らない）
+
 AI の読み取りと plan は、`booktracker` の鍵を使って `ai-booktracker-readonly` に切り替えて行う（MFA が要らないのは、この切り替えだけ）。
 
 禁止しているもの:
@@ -164,7 +184,7 @@ AI の読み取りと plan は、`booktracker` の鍵を使って `ai-booktracke
 
 この禁止と MFA の必須は、**このアプリ専用のユーザーとロールにだけ効く**。同じアカウントのほかのアプリの鍵とロールは対象外で、`ReadOnlyAccess` を持つ共用の読み取り専用ロールからは、上の値とバックアップを今も読める（権限の試算で確認）。そのロールに入れる鍵が同じ PC で有効なら、AI からも届く。今は、そのロールに入れるユーザーの鍵を無効にしているので、そのままにする（2026-12-27 決定。ほかのアプリで鍵を有効に戻すと、また届く）。
 
-禁止すると、実物を読み直す plan は失敗する。そのため AI は `-refresh=false`（実物を読み直さず、記録をもとに予定を出す）を付ける。コンソールで手で変えた分のずれは、この plan では分からない。`infra` を動かしている間は、DB のパスワードの読み直しで失敗する見込みなので、その間の plan は人が打つ。
+禁止すると、実物を読み直す plan は失敗する。そのため AI は `-refresh=false`（実物を読み直さず、記録をもとに予定を出す）を付ける。コンソールで手で変えた分のずれは、この plan では分からない。`infra` を動かしている間は、DB のパスワードの読み直しで失敗する（2026-12-30 に確かめた）ので、その間の plan は人が打つ。
 
 ### 4. ログインの ID とパスワード
 
@@ -178,7 +198,15 @@ AWS のアプリにログインする ID とパスワードを、人が AWS の�
 | ID とパスワード | 推測されにくい値にする（`admin`、`owner`、名前などにしない） |
 | ID とパスワード | 半角の英数字と記号にする（日本語は、AWS での受け渡しを確かめていない）。前後の空白と改行を入れない（ログイン画面は ID の前後の空白を取り除くので、入れるとログインできなくなる）。`{{…}}` の形は入れられない（AWS の制限） |
 | ID | **ログインするユーザーを最初に作ったとき（最初の `start.ps1`）に決まる。そのあとは変えない。** 変えると、載せる作業が `owner:setup` で止まり、アプリは止まったままになる。元の ID に戻して `deploy.ps1` を打てば直る。本当に別の ID にするには、DB を直接直す（DB はバックアップから書き戻すので、作り直しても残る） |
-| パスワード | 12文字以上、72文字まで。パスワード管理ソフトで作り、ID と一緒にそこに控える。ほかのサービスと同じものを使わない |
+| パスワード | 12文字以上、72文字まで。ID と一緒に、パスワード管理ソフトかブラウザのパスワード保存機能に控える。ほかのサービスと同じものを使わない |
+
+**パスワードの作り方**（パスワード管理ソフトを使わない場合）。次のコマンドは、20文字を作ってクリップボードに入れる（画面には出ない。`-Count` を変えれば長さを変えられ、56 が上限）。
+
+```powershell
+-join ([char[]]'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789' | Get-SecureRandom -Count 20) | Set-Clipboard
+```
+
+ブラウザに控えるときは、アドレス欄に `chrome://password-manager/passwords`（Edge は `edge://wallet/passwords`）と入れて「追加」を押し、サイトは控え用の仮の名前（`booktracker.example`）にする。アプリの URL は作るたびに変わるので、自動入力は効かない。
 
 **値は、AI との会話に貼らない。** 画面を AI が読める状態（ブラウザを操作させているなど）で入力しない。
 
@@ -187,7 +215,7 @@ AWS のアプリにログインする ID とパスワードを、人が AWS の�
 **手順**（2つのパラメータを、同じやり方で作る）
 
 1. AWS のコンソールに管理者として入り、右上のリージョンが**東京（ap-northeast-1）**になっていることを確かめる
-2. Systems Manager → パラメータストア → 「パラメータの作成」
+2. 上の検索欄で `Systems Manager` を開き、左のメニューの「パラメータストア」→「パラメータの作成」
 3. 次のように入れて作る
 
 | 欄 | 入れるもの |
@@ -254,6 +282,19 @@ terraform -chdir=infra plan -refresh=false
 | 途中でアプリを入れ替える | `pwsh scripts/aws/deploy.ps1` | PC で組み立てる → S3 に置く → EC2 で入れ替える（サーバーと DB はそのまま）。AWS に何も無いときは、S3 に置くところまで |
 | **作業を終える** | `pwsh scripts/aws/stop.ps1` | Rails を止める → DB を S3 に退避して検査する → 成功したときだけ destroy |
 
+### 1回の作業の流れ
+
+打つのは、エディタの外の PowerShell 7（`cd <このリポジトリのフォルダ>` のあと）。
+
+1. Docker Desktop を起動する（起動していないと、料金が始まった後で止まる）
+2. `pwsh scripts/aws/start.ps1`
+   - MFA の6桁は、認証アプリの `booktracker-worker` の数字。一度使った数字は使えないので、切り替わってから入れる
+   - 作る一覧の最後が `24 to add, 0 to change, 0 to destroy` なら `yes`（数は、設計図を直すと変わる）
+   - バックアップがあるときは「DB を書き戻しました。件数も退避したときと一致しています。」と出る
+3. 表示された URL を開く。IP は作るたびに変わる。スマホは自宅の Wi-Fi につなぐ（モバイル回線では開けない）
+4. 途中でアプリを入れ替えるときは `pwsh scripts/aws/deploy.ps1`
+5. **ログインしたまま** `pwsh scripts/aws/stop.ps1` → 消す一覧が `24 to destroy` なら `yes` → 「消しました」と出れば終わり
+
 ### 組み立て方
 
 - **Rails**：EC2 と同じ版の Amazon Linux の Docker（[scripts/aws/build/](../scripts/aws/build/)）の中で、本番で使う gem を組み立て、Rails のソースと一緒に固める。EC2 では広げて起動するだけ（要件定義書 7.4）
@@ -277,19 +318,42 @@ terraform -chdir=infra plan -refresh=false
 
 暗号化し、相手が本物の RDS かを証明書で確かめる（`VERIFY_IDENTITY`）。確かめに使う RDS の証明書の束は、載せるスクリプトが AWS の公式の配布元（`truststore.pki.rds.amazonaws.com`）から取って、EC2 の `/etc/booktracker/rds-ca.pem` に置く。Rails（`backend/config/database.yml`）と、退避の道具の両方で使う。
 
-### まだ確かめていないこと（M1-11 で確かめる）
+### 確かめたこと（M1-11、2026-12-30、実物の AWS）
 
-- 実際の AWS の上で、3つのスクリプトが通ること（ここまでは、EC2 と同じ版の Amazon Linux の Docker の中で、S3 とパラメータストアを偽物に置き換えて確かめた）
-- パラメータストアから読み直した DB のパスワードで、RDS につながること。apply し直したとき（`plan` で差が出ないこと）と、番号を上げて作り直したときも確かめる
-- 最初の apply で、置いた直後のパラメータを読み直せること（反映が遅れて失敗したら、apply し直す）
-- `stop.ps1` の destroy が通ること
-- 読み取り専用の鍵の禁止（上の 3 の 6）が効いていること。AI の `plan -refresh=false` が、サーバーを消してある間は通り、動かしている間の `infra` では失敗すること
-- apply した後の state に、パスワードと鍵の値が入っていないこと（値を表示せずに確かめる方法は Claude が用意する）
-- RDS の証明書で `VERIFY_IDENTITY` が通ること（手元の MySQL は証明書の名前が RDS と違うので、`VERIFY_CA` で確かめた）
-- 作業者のユーザーに、`booktracker-` のバケットへの書き込みと、EC2 へのコマンドの送信（Run Command）が許されていること
-- MFA の一時的な鍵で、Terraform が作る・消すところまで通ること（プロファイル `booktracker` を指定したままでも、環境変数の鍵が先に使われること）
-- nginx のエラーの記録（EC2 の中の `/var/log/nginx/error.log`）に何が残るか。接続元の IP と URL が入りうるので、確かめて要件定義書 7.6 に書く
-- 前回の退避でログインの記録（`sessions`）が1件以上あって、今が 0 件だと、`stop.ps1` は件数の確認で止まる見込み。ログアウトしたあとや、パスワードを変えて `owner:setup` が記録を消したあと、ログインし直さずに打つと起きる。表示された表が `sessions` だけなら、本のデータは残っているので `YES` でよい。実物で確かめて、直すかを決める
+- `start.ps1`・`deploy.ps1`・`stop.ps1` が通る。2回目の `start.ps1` で、バックアップから書き戻され、件数が一致する
+- RDS（`db.t3.micro`、MySQL 9.7.4）に、証明書を確かめる形（`VERIFY_IDENTITY`）でつながる。EC2（`t3.micro`）で Rails が起動する
+- apply し直しても、`plan` に差が出ない。MFA の一時的な鍵で、作る・消すところまで通る
+- `stop.ps1` のあと、サーバー、DB、DB の写し、ディスク、固定 IP は残らない
+- 読み取り専用の鍵の禁止が効く。AI の `plan -refresh=false` は、サーバーを消してある間は通り、動かしている間は「明示的な拒否」で失敗する
+- state に、DB のパスワード、Rails の秘密の鍵、ログインのパスワードの値が入っていない（確かめ方は下）
+- nginx のエラーの記録に、接続元の IP と、`?` 以降も含む URL が残る（要件定義書 7.6）
+- PC と Pixel 9 で、ログイン、サイドメニュー、表示の色、重ねて開くページが動く
+
+**state に秘密の値が無いことの確かめ方**（動かしている間に、人が打つ。値は表示しない）
+
+```powershell
+./scripts/aws/login.ps1
+$files = Get-ChildItem infra, infra\persistent -File -Filter 'terraform.tfstate*'
+"調べるファイル: $($files.Count) 個"   # 2 以上であること（0 だと、調べずに「入っていません」になる）
+$state = ($files | Get-Content -Raw) -join ''
+foreach ($n in '/booktracker/db/password', '/booktracker/rails/secret_key_base', '/booktracker/owner/password') {
+  $v = aws ssm get-parameter --name $n --with-decryption --region ap-northeast-1 --query Parameter.Value --output text
+  if ($LASTEXITCODE -ne 0 -or -not $v) { "$n : 読めませんでした"; continue }
+  "$n : " + $(if ($state.Contains($v)) { '入っています' } else { '入っていません' })
+}
+$v = $null; $state = $null
+```
+
+値に記号（`"`、`\`、`<` など）があると、state の中では別の書き方になり、見つけられないことがある（今の作り方の値は英数字だけ）。終わったら画面を閉じる。
+
+### まだ確かめていないこと
+
+- 番号（version）を上げて、DB のパスワードや Rails の秘密の鍵を作り直すこと
+- RDS が夜間の停止で止まっているときの `start.ps1`
+- 実際の請求の金額
+- コンソールの Session Manager でサーバーに入ること（2026-12-30 に試したときは、画面が開かなかった。原因は調べていない。記録を見るだけなら、下の「知っておくこと」の形で足りる）
+- ログインの記録（`sessions`）が 0 件のときの `stop.ps1`。コードの作りでは、前回の退避で1件以上あって今が 0 件だと、件数の確認で止まる。パスワードを変えて `owner:setup` が記録を消したあと、ログインし直さずに打つと起きる。表示された表が `sessions` だけなら、本のデータは残っているので `YES` でよい（直すかは未定）
+- 何もしない状態でのアラームによる EC2 の終了
 
 ---
 
@@ -297,7 +361,15 @@ terraform -chdir=infra plan -refresh=false
 
 - **state ファイル**（`terraform.tfstate`）は、Terraform が「何を作ったか」を覚えておくファイル。各フォルダにでき、`.gitignore` 済み。**消すと destroy できなくなる**ので、手で消さない
 - **Amazon Linux の版は固定している**（[.amazon-linux-version](../.amazon-linux-version)）。上げるときはこのファイルを書き換える。Rails の部品を組み立てる Docker（`scripts/aws/build/`）も同じファイルを読む。同じ番号の Amazon Linux には、Linux カーネルの版の違うイメージが並んでいるので、カーネルの版は `variables.tf` の `kernel_version` で選ぶ
-- **1時間ほぼ何もしないと、EC2 は自動で終了する**（`alarm.tf`）。そのときはメールが届く。**RDS は終了されずに動き続ける**（料金がかかる）。気づいたら、`terraform destroy` を直接打たずに、`scripts/aws/start.ps1` でサーバーを作り直してから `scripts/aws/stop.ps1` を打つ（直接 destroy すると、DB が S3 に退避されないまま消える）。RDS が夜間の停止で止まっていると、`start.ps1` は DB につなげず途中で失敗する見込み（未確認）。そのときも、続けて `stop.ps1` を打てば、RDS を起動してから退避する（`start.ps1` が出す「空の DB を退避しようとして…」の案内は、この場合は当てはまらない）
+- **1時間ほぼ何もしないと、EC2 は自動で終了する**（`alarm.tf`。CPU 使用率が 2% 未満の状態が1時間続くと当たる。自分1人の使い方では、画面を使っている最中でも当たりうる）。そのときはメールが届く。**RDS は終了されずに動き続ける**（料金がかかる）。気づいたら、`terraform destroy` を直接打たずに、`scripts/aws/start.ps1` でサーバーを作り直してから `scripts/aws/stop.ps1` を打つ（直接 destroy すると、DB が S3 に退避されないまま消える）。RDS が夜間の停止で止まっていると、`start.ps1` は DB につなげず途中で失敗する見込み（未確認）。そのときも、続けて `stop.ps1` を打てば、RDS を起動してから退避する（`start.ps1` が出す「空の DB を退避しようとして…」の案内は、この場合は当てはまらない）
 - **SSH の入口は開けていない。** サーバーに入るのは Session Manager だけ
+- **サーバーの中の記録を見る**には、コンソールに入らなくても、エディタの外の PowerShell 7 で次のように命令を送れる（人が打つ。IP は `x.x.x.x` に置き換えて表示する）
+
+  ```powershell
+  . ./scripts/aws/lib.ps1
+  Start-MfaSession
+  $r = Invoke-OnServer -Out (Get-InfraOutputs) -Bare -Body 'tail -n 20 /var/log/nginx/error.log; tail -n 20 /var/log/booktracker/rails.log'
+  $r.Output -replace '\b(?!127\.)\d{1,3}(\.\d{1,3}){3}\b', 'x.x.x.x'
+  ```
 - **HTTPS は当面使わない**（要件定義書 7.4）。セキュリティグループで開けているのは 80番だけ
 - **エラーの記録**は、Rails が `/var/log/booktracker/rails.log` に書き、CloudWatch エージェントが `/booktracker/rails` に送る。nginx のアクセスの記録は残さない

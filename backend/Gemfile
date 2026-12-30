@@ -1,6 +1,6 @@
 source "https://rubygems.org"
 
-# Ruby の版は .ruby-version の1か所にだけ書く（要件定義書 7.4）。動かしている Ruby と違えば bundler が止める
+# Ruby の版の正本は .ruby-version（要件定義書 7.4）。動かしている Ruby と違えば bundler が止める
 ruby file: ".ruby-version"
 
 # Bundle edge Rails instead: gem "rails", github: "rails/rails", branch: "main"

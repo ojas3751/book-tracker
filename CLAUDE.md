@@ -101,7 +101,7 @@ AWS のアカウントは、ほかのアプリと共用している（要件定�
 | 作る予定を見る | `$env:AWS_PROFILE='booktracker-readonly'; terraform -chdir=infra plan -refresh=false` |
 | 何が作られているかを見る | `$env:AWS_PROFILE='booktracker-readonly'; terraform -chdir=infra state list` |
 | AWS の状態を見る | `$env:AWS_PROFILE='booktracker-readonly'; aws <サービス> describe-… --region ap-northeast-1 --query "<要る項目だけ>" --output text`（`list-…` も同じ形。`get-…` などほかの操作は使わず、要るときは聞く。IAM は下の行の操作だけ） |
-| パラメータがあるかを確かめる | 上の形で `aws ssm describe-parameters`（名前だけ。値は読まない） |
+| パラメータがあるか、暗号化されているかを確かめる | 上の形で `aws ssm describe-parameters --parameter-filters "Key=Name,Option=BeginsWith,Values=/booktracker/"`（このアプリのものに絞る。取り出すのは名前・タイプ・KMS のキーだけ。値は読まない） |
 | 読み取り専用のロールの権限を見る | `$env:AWS_PROFILE='booktracker-readonly'; aws iam <操作> … --region ap-northeast-1 --query "<要る項目だけ>" --output text`（操作は `get-role`、`get-role-policy`、`get-policy`、`get-policy-version`、`simulate-principal-policy`、`list-role-policies`、`list-attached-role-policies`、`list-user-policies`、`list-attached-user-policies`、`list-policy-versions`、`list-instance-profiles-for-role`、`list-mfa-devices`、`list-access-keys`（状態だけを見る）。`aws sts get-caller-identity` も同じ形） |
 | コミットや PR の文章に、止められる語が入る | 文章をファイルに書き、`git commit -F`、`gh pr create --body-file` で渡す |
 

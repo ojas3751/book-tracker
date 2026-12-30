@@ -363,13 +363,15 @@ $v = $null; $state = $null
 - **Amazon Linux の版は固定している**（[.amazon-linux-version](../.amazon-linux-version)）。上げるときはこのファイルを書き換える。Rails の部品を組み立てる Docker（`scripts/aws/build/`）も同じファイルを読む。同じ番号の Amazon Linux には、Linux カーネルの版の違うイメージが並んでいるので、カーネルの版は `variables.tf` の `kernel_version` で選ぶ
 - **1時間ほぼ何もしないと、EC2 は自動で終了する**（`alarm.tf`。CPU 使用率が 2% 未満の状態が1時間続くと当たる。自分1人の使い方では、画面を使っている最中でも当たりうる）。そのときはメールが届く。**RDS は終了されずに動き続ける**（料金がかかる）。気づいたら、`terraform destroy` を直接打たずに、`scripts/aws/start.ps1` でサーバーを作り直してから `scripts/aws/stop.ps1` を打つ（直接 destroy すると、DB が S3 に退避されないまま消える）。RDS が夜間の停止で止まっていると、`start.ps1` は DB につなげず途中で失敗する見込み（未確認）。そのときも、続けて `stop.ps1` を打てば、RDS を起動してから退避する（`start.ps1` が出す「空の DB を退避しようとして…」の案内は、この場合は当てはまらない）
 - **SSH の入口は開けていない。** サーバーに入るのは Session Manager だけ
-- **サーバーの中の記録を見る**には、コンソールに入らなくても、エディタの外の PowerShell 7 で次のように命令を送れる（人が打つ。IP は `x.x.x.x` に置き換えて表示する）
+- **サーバーの中の記録を見る**には、コンソールに入らなくても、エディタの外の PowerShell 7 で次のように命令を送れる（人が打つ）
 
   ```powershell
   . ./scripts/aws/lib.ps1
   Start-MfaSession
-  $r = Invoke-OnServer -Out (Get-InfraOutputs) -Bare -Body 'tail -n 20 /var/log/nginx/error.log; tail -n 20 /var/log/booktracker/rails.log'
-  $r.Output -replace '\b(?!127\.)\d{1,3}(\.\d{1,3}){3}\b', 'x.x.x.x'
+  $r = Invoke-OnServer -Out (Get-InfraOutputs) -Bare -Body 'tail -n 20 /var/log/nginx/error.log | sed -E "s/[0-9]{1,3}(\.[0-9]{1,3}){3}/x.x.x.x/g; s/\?[^ \"]*/?.../g"; tail -n 20 /var/log/booktracker/rails.log'
+  $r.Output
   ```
+
+  **送った命令の出力は、AWS の実行の記録に最大30日残り、AI の読み取り専用のロールの権限でも読める**（今はフックが止めている）。そのため、nginx の記録の IP と `?` 以降は、上のようにサーバーの中で伏せてから出す。秘密の値やアクセス元が出る命令は、そのまま送らない
 - **HTTPS は当面使わない**（要件定義書 7.4）。セキュリティグループで開けているのは 80番だけ
 - **エラーの記録**は、Rails が `/var/log/booktracker/rails.log` に書き、CloudWatch エージェントが `/booktracker/rails` に送る。nginx のアクセスの記録は残さない

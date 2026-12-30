@@ -48,6 +48,19 @@ read_parameter() {
     --query Parameter.Value --output text --region "$REGION"
 }
 
+# 人がコンソールで入れるパラメータが、暗号化される種類（SecureString）かを確かめる。違えば 1 を返す。
+# 「文字列（String）」で作っても読めてしまい、暗号化されていないことに気づけないため。
+# 取り出すのはタイプだけ（値は画面にも記録にも出さない）
+require_secure_string() {
+  local type
+  type="$(aws ssm get-parameter --name "$1" --query Parameter.Type --output text --region "$REGION")" \
+    || { echo "    パラメータ $1 を読めません（ユーザーが入れる。infra/README.md）"; return 1; }
+  if [ "$type" != "SecureString" ]; then
+    echo "    パラメータ $1 のタイプが $type で、暗号化されていません。SecureString で作り直してから、deploy.ps1 を打ってください（infra/README.md の「ログインの ID とパスワード」）"
+    return 1
+  fi
+}
+
 # S3 にそのファイルがあるか。あれば 0、無ければ 1。
 # 名指しで取り出すと、無いときに「無い」ではなく「権限が無い」が返りうるので、一覧で確かめる
 s3_exists() {

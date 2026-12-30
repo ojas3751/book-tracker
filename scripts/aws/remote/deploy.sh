@@ -138,6 +138,13 @@ else
   echo "    DB の形を新しくしました"
 fi
 # ログインのユーザー。パスワードが変わっていれば書き換える（要件定義書 7.5）
+# ID とパスワードが暗号化されていなければ、使わずに止める（2つとも調べてから止める）。
+# ここで止めると Rails は止まったままになる。アプリのファイルより前で調べると、作った直後のサーバーに
+# 退避の道具が無いままになり、stop.ps1 で消せなくなるので、ここで調べる
+encrypted=1
+require_secure_string "$OWNER_LOGIN_ID_PARAM" || encrypted=0
+require_secure_string "$OWNER_PASSWORD_PARAM" || encrypted=0
+[ "$encrypted" = "1" ] || exit 1
 owner_id="$(read_parameter "$OWNER_LOGIN_ID_PARAM")" || { echo "    パラメータ $OWNER_LOGIN_ID_PARAM を読めません（ユーザーが入れる。infra/README.md）"; exit 1; }
 owner_pw="$(read_parameter "$OWNER_PASSWORD_PARAM")" || { echo "    パラメータ $OWNER_PASSWORD_PARAM を読めません（ユーザーが入れる。infra/README.md）"; exit 1; }
 OWNER_LOGIN_ID="$owner_id" OWNER_PASSWORD="$owner_pw" rails_task owner:setup | sed 's/^/    /'

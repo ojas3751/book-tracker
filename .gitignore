@@ -23,3 +23,6 @@ Desktop.ini
 
 # Claude Code の個人設定
 .claude/settings.local.json
+
+# 手元にだけ置く資料（どの外部 API を使うかの判断に使った調べものなど）
+local-docs/

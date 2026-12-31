@@ -30,6 +30,7 @@ Issue と PR には **種類を1つ**、**領域を1つ以上**付ける。
 | パス | 中身 |
 | --- | --- |
 | `docs/` | 要件定義書などのドキュメント |
+| `local-docs/` | 手元にだけ置く資料（どの外部 API を使うかの判断に使った調べものなど）。Git で管理しないので、ほかの文書からリンクしない |
 | `mock/` | UI確認用のモック（HTML＋JavaScript、ダミーデータ） |
 | `backend/` | サーバー側（Ruby on Rails、API だけのモード） |
 | `backend/openapi/openapi.yaml` | API の定義。`backend/spec/requests` のテストから作る |

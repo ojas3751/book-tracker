@@ -70,7 +70,7 @@ AWS に作るものの名前は `booktracker-` で始める（パラメータス
 | `/booktracker/rails/secret_key_base` | Rails の秘密の鍵 | `infra/persistent` の Terraform（一度だけ） |
 | `/booktracker/owner/login_id` | ログインの ID | ユーザー（下の「最初に1回だけやること」の 4） |
 | `/booktracker/owner/password` | ログインのパスワード（12文字以上） | ユーザー（同上） |
-| 楽天 API のキー | | M2 で決める |
+| 楽天 API のキー | | 楽天に切り替えるときに決める（今の NDL サーチはキーが要らない） |
 
 **DB のパスワードと Rails の秘密の鍵は、state ファイル（`terraform.tfstate`）にも plan の画面にも残らない。** 実行している間だけ持つ乱数（ephemeral）を、書き込むだけで記録しない項目（write-only の `value_wo`・`password_wo`）に渡している。RDS には、パラメータストアに置いた値を読み直して渡すので、新しく作る途中で失敗してやり直しても食い違わない。state には自宅の IP などが残るので、人に渡したり、貼り付けたりしない。
 

@@ -8,12 +8,16 @@ class Book < ApplicationRecord
   has_many :user_books, dependent: :restrict_with_error
   has_many :release_candidates, dependent: :restrict_with_error
 
-  # ISBN はハイフンなしの 10 桁か 13 桁（10 桁の最後は X のことがある）
-  validates :isbn, format: { with: /\A(\d{9}[\dX]|\d{13})\z/ }, uniqueness: true, allow_nil: true
+  # 判型。nil は分からない（取得先が返さないことがある）
+  enum :book_format, %w[tankobon bunko shinsho comic].index_with(&:itself), prefix: true, validate: { allow_nil: true }
+
+  # ISBN はハイフンなしの 13 桁で持つ。10 桁は保存の前と、ISBN で探すときに 13 桁にする
+  normalizes :isbn, with: ->(isbn) { Isbn.to13(isbn) }
+
+  validates :isbn, format: { with: /\A\d{13}\z/ }, uniqueness: true, allow_nil: true
   validates :title, presence: true
   validates :title, :sub_title, :series_name, :authors, :title_kana, :author_kana,
-            :publisher, :sales_date_raw, :genre_id, length: { maximum: 255 }
-  validates :size, numericality: { only_integer: true }, allow_nil: true
+            :publisher, :sales_date_raw, length: { maximum: 255 }
   validates :owner_user, presence: true, if: :source_manual?
   validates :owner_user, absence: true, unless: :source_manual?
 end

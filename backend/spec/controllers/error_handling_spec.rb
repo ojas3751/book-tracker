@@ -75,6 +75,13 @@ RSpec.describe ErrorHandling, type: :controller do
       expect(entry["backtrace"]).to be_present
     end
 
+    it "読めなかったリクエストはメッセージを書かない（送られた値が入るおそれがあるため）" do
+      error = ActionController::BadRequest.new("Invalid encoding for parameter: ひみつの検索語")
+      log = capture_rails_log { raising(error) }
+      expect(log).not_to include("ひみつの検索語")
+      expect(log).to include("ActionController::BadRequest")
+    end
+
     it "SQL の失敗はメッセージを書かない（登録した内容が入るおそれがあるため）" do
       error = ActiveRecord::StatementInvalid.new("INSERT INTO user_books (memo) VALUES ('ひみつのメモ')")
       log = capture_rails_log { raising(error) }

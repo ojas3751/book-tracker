@@ -4,6 +4,67 @@ info:
   title: book-tracker API
   version: v1
 paths:
+  "/api/book_search":
+    get:
+      summary: 本を検索する
+      tags:
+      - book_search
+      description: 取得先（今は NDL サーチ）を検索して、ISBN ごとに1件にまとめ、発売日の新しい順に返す。ISBN の無い本は含まない。同じ検索の結果は10分の間メモリに残す。取得先が混み合っている（429）ときは、間を空けて2回まで呼び直す
+      parameters:
+      - name: by
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+          - title
+          - author
+          - isbn
+        description: 検索する項目
+      - name: q
+        in: query
+        required: true
+        schema:
+          type: string
+          maxLength: 255
+        description: 検索語。ISBN はハイフンと空白があってもよく、10桁でも13桁でもよい
+      responses:
+        '200':
+          description: 検索の結果
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/BookSearchResult"
+        '400':
+          description: 検索する項目か検索語が無い（RQ-01）
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '401':
+          description: ログインしていない（AU-01）
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '422':
+          description: ISBN の形ではない、検索語が長すぎる（RQ-03）
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '502':
+          description: 取得先から取れない（EX-01）、応答を読めない（EX-03）
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '503':
+          description: 取得先が混み合っている（EX-02）
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
   "/api/health":
     get:
       summary: Rails と DB につながっているかを返す
@@ -132,6 +193,83 @@ components:
           - login_id
       required:
       - user
+    BookSearchResult:
+      type: object
+      properties:
+        books:
+          type: array
+          items:
+            "$ref": "#/components/schemas/FoundBook"
+        truncated:
+          type: boolean
+          description: 取得先の上限（500件）で、一部しか取れなかった
+      required:
+      - books
+      - truncated
+    FoundBook:
+      type: object
+      properties:
+        isbn:
+          type: string
+          description: ハイフンなしの13桁
+          pattern: "^[0-9]{13}$"
+        title:
+          type: string
+        sub_title:
+          type: string
+          nullable: true
+        series_name:
+          type: string
+          nullable: true
+          description: レーベル名
+        authors:
+          type: string
+          nullable: true
+          description: 複数のときは / でつなぐ
+        publisher:
+          type: string
+          nullable: true
+        book_format:
+          type: string
+          nullable: true
+          enum:
+          - tankobon
+          - bunko
+          - shinsho
+          - comic
+          -
+        sales_date_raw:
+          type: string
+          nullable: true
+          description: 取得先の発売日の文字列。表示に使う
+        sales_date:
+          type: string
+          format: date
+          nullable: true
+        volume:
+          type: integer
+          nullable: true
+          description: 取得先が巻数を分けて返すときだけ
+        cover_url:
+          type: string
+          nullable: true
+        user_book_id:
+          type: integer
+          nullable: true
+          description: 登録済みなら、本棚の登録の番号
+      required:
+      - isbn
+      - title
+      - sub_title
+      - series_name
+      - authors
+      - publisher
+      - book_format
+      - sales_date_raw
+      - sales_date
+      - volume
+      - cover_url
+      - user_book_id
     Error:
       type: object
       properties:

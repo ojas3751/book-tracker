@@ -43,8 +43,12 @@ const failed = {
   response: new Response(null, { status: 502 }),
 };
 
+const scrollTo = vi.fn();
+
 beforeEach(() => {
   vi.stubGlobal("IntersectionObserver", FakeObserver);
+  // jsdom はスクロールできないので、呼ばれたことだけを確かめる
+  vi.stubGlobal("scrollTo", scrollTo);
   localStorage.clear();
 });
 
@@ -107,7 +111,9 @@ describe("本の登録の検索", () => {
     fireEvent.click(screen.getByRole("button", { name: "レーベル" }));
     fireEvent.click(screen.getByRole("checkbox", { name: /架空文庫/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: /レーベルなし/ }));
-    expect(screen.getByText("3件中2件を表示しています")).toBeDefined();
+    expect(screen.getByText("3件中2件を表示")).toBeDefined();
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 0 });
     expect(results()).toHaveLength(2);
     expect(screen.getByRole("button", { name: "レーベル（2）" })).toBeDefined();
     expect(getMock).toHaveBeenCalledTimes(1);
@@ -115,6 +121,29 @@ describe("本の登録の検索", () => {
     search("架空の本");
     await screen.findByText("3件見つかりました");
     expect(screen.getByRole("button", { name: "レーベル" })).toBeDefined();
+  });
+
+  test("レーベル名の一覧は、ボタン、外側、Esc キーで閉じる", async () => {
+    getMock.mockResolvedValue(found([book(1)]));
+    render(<RegisterScreen />);
+    search("架空");
+    await screen.findByText("1件見つかりました");
+    const button = screen.getByRole("button", { name: "レーベル" });
+    const open = () => screen.queryByRole("checkbox") !== null;
+
+    fireEvent.click(button);
+    expect(open()).toBe(true);
+    fireEvent.click(button);
+    expect(open()).toBe(false);
+
+    fireEvent.click(button);
+    fireEvent.click(screen.getByTestId("filter-backdrop"));
+    expect(open()).toBe(false);
+
+    fireEvent.click(button);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(open()).toBe(false);
+    expect(document.activeElement).toBe(button);
   });
 
   test("検索したあとで項目を変えると、同じ検索語で検索し直す", async () => {

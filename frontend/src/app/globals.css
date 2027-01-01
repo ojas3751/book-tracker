@@ -99,6 +99,13 @@
     outline-offset: 2px;
   }
 
+  /* 本の登録で、レーベル名の一覧を開いている間は、後ろをスクロールさせない（要件定義書 3.1）。
+     PC では、スクロールバーが消えて画面の幅が変わらないように、その場所は空けておく */
+  html:has([data-filter-open]) {
+    overflow: hidden;
+    scrollbar-gutter: stable;
+  }
+
   /* スマホでボトムシート（重ねて開くページ。LayerPanels）を開いている間は、後ろの一覧をスクロールさせない（要件定義書 4.7）。
      PC の右のパネルでは、一覧は操作できるままにする */
   html:has([data-layer-open]) {

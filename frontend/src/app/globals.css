@@ -92,6 +92,9 @@
     font-size: 15px;
     line-height: 1.5;
     -webkit-tap-highlight-color: transparent;
+    /* スマホで画面が横に引っ張れないようにする。hidden にすると、下の「後ろをスクロールさせない」指定と重なったときに
+       body がスクロールする箱になり、上に固定した行がすべて外れるので、clip にする */
+    overflow-x: clip;
   }
 
   :focus-visible {

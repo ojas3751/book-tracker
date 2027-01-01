@@ -31,6 +31,16 @@ describe("Tailwind の既定の色の class", () => {
   });
 });
 
+// body に overflow: hidden があると、スクロールを止めている間、上に固定した行が外れる（M2-4）
+describe("globals.css の body", () => {
+  test("横にはみ出た分は clip で切り、hidden は使わない", () => {
+    const css = readFileSync("src/app/globals.css", "utf8");
+    const body = css.match(/\n {2}body \{[^}]*\}/)?.[0];
+    expect(body).toContain("overflow-x: clip;");
+    expect(body).not.toMatch(/overflow(-[xy])?:\s*hidden/);
+  });
+});
+
 describe("globals.css の PC とスマホの境目", () => {
   test("JavaScript で使う幅の条件（useIsPhone）と同じ値にしている", () => {
     const css = readFileSync("src/app/globals.css", "utf8");

@@ -184,7 +184,7 @@ export function RegisterScreen() {
 
 function Message({ children }: { children: ReactNode }) {
   return (
-    <p role="status" className="px-4 py-12 text-center text-fg-2">
+    <p role="status" className="px-4 py-12 text-center text-fg-2 wrap-anywhere">
       {children}
     </p>
   );
@@ -282,7 +282,7 @@ function LabelFilter({
               onChange={() => toggle(option.value)}
               className="size-[18px] flex-none accent-accent"
             />
-            <span className="break-words">{option.name}</span>
+            <span className="min-w-0 wrap-anywhere">{option.name}</span>
             <span className="text-xs text-fg-3">（{option.count}）</span>
           </label>
         ))}

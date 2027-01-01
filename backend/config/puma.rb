@@ -37,6 +37,9 @@ else
   port ENV.fetch("PORT", 3000)
 end
 
+# Puma 自身が書くエラーに、URL のクエリ、IP アドレス、ヘッダーを出さない（要件定義書 7.6）
+require File.expand_path("puma_error_log", File.dirname(__FILE__))
+
 # Allow puma to be restarted by `bin/rails restart` command.
 plugin :tmp_restart
 

@@ -10,10 +10,12 @@ export function LoadError({
   error,
   onRetry,
   title = "読み込めませんでした",
+  retryLabel = "もう一度読み込む",
 }: {
   error: AppError;
   onRetry: () => void;
   title?: string;
+  retryLabel?: string;
 }) {
   return (
     <div role="alert" className="flex flex-col items-center gap-2 px-4 py-12 text-center">
@@ -21,7 +23,7 @@ export function LoadError({
       <p className="text-sm text-fg-2">{error.message}</p>
       <ErrorCode error={error} />
       <Button variant="primary" className="mt-2" onClick={onRetry}>
-        もう一度読み込む
+        {retryLabel}
       </Button>
     </div>
   );

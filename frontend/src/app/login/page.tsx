@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type FormEvent, useEffect, useId, useState, useSyncExternalStore } from "react";
+import { type FormEvent, useEffect, useId, useState } from "react";
 import { Button } from "@/components/Button";
 import { ErrorCode } from "@/components/ErrorCode";
 import { FieldLabel, Input } from "@/components/Input";
@@ -9,6 +9,7 @@ import { api } from "@/lib/api/client";
 import { type AppError, toAppError } from "@/lib/api/errors";
 import { request } from "@/lib/api/request";
 import { NEXT_PARAM, safeNextPath } from "@/lib/navigation";
+import { useStarted } from "@/lib/useStarted";
 
 // ログイン画面（要件定義書 4.1、7.5）。見た目はモック（mock/index.html）と同じ。
 // 失敗したときは、ポップアップではなく［ログイン］の上に出す。入力した内容は残す（4.9）
@@ -19,19 +20,6 @@ function nextPath(): string {
 }
 
 type Problem = { message: string; error?: AppError };
-
-/**
- * 画面が動き出したか。書き出した HTML では false で、ブラウザで動き出すと true になる。
- * それまでは、ID とパスワードの欄も［ログイン］も操作できない。
- * 動き出す前に打った文字は消え、送るとブラウザの標準の送信になって ID とパスワードが URL に付きうるため
- */
-function useStarted(): boolean {
-  return useSyncExternalStore(
-    () => () => {},
-    () => true,
-    () => false,
-  );
-}
 
 export default function LoginPage() {
   const router = useRouter();

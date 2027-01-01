@@ -15,6 +15,11 @@ Rails.application.routes.draw do
     # 本の登録の検索（取得先を呼ぶ）
     resource :book_search, only: :show
 
+    # 本の登録：入力欄の初期値、タグと購入場所の一覧、本棚への登録
+    resource :registration_draft, only: :show
+    resources :tags, only: :index
+    resources :user_books, only: :create
+
     # どの API にも当たらない URL は、ほかのエラーと同じ形の 404 にする。必ず最後に書く
     match "*path" => "not_found#show", via: :all, format: false
   end

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- NDL サーチの OpenSearch の応答の形を写したテスト用のデータ。本と著者は架空 -->
+<rss xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:openSearch="http://a9.com/-/spec/opensearchrss/1.0/" xmlns:dcndl="http://ndl.go.jp/dcndl/terms/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.0">
+  <channel>
+    <title>test</title>
+    <openSearch:totalResults>4</openSearch:totalResults>
+    <openSearch:startIndex>1</openSearch:startIndex>
+    <openSearch:itemsPerPage>500</openSearch:itemsPerPage>
+    <!-- 発売予定の本の記録：巻数はタイトルの中、出版社が2回、ISBN は13桁 -->
+    <item>
+      <title>星降る図書室 35</title>
+      <dc:title>星降る図書室 35</dc:title>
+      <dcndl:titleTranscription>ホシフルトショシツ</dcndl:titleTranscription>
+      <dc:creator>架空 花子</dc:creator>
+      <dcndl:creatorTranscription>カクウ ハナコ</dcndl:creatorTranscription>
+      <dcndl:seriesTitle>架空コミックス</dcndl:seriesTitle>
+      <dc:publisher>架空出版</dc:publisher>
+      <dc:publisher>架空出版</dc:publisher>
+      <dc:date xsi:type="dcterms:W3CDTF">2027-01-04</dc:date>
+      <dcterms:issued>2027-01-04</dcterms:issued>
+      <dc:identifier xsi:type="dcndl:ISBN">9789999000011</dc:identifier>
+      <dc:identifier xsi:type="dcndl:ISBN13">9789999000011</dc:identifier>
+    </item>
+    <!-- 図書館の記録：全角、巻数が別、著者に生年、ISBN はハイフン付きの10桁 -->
+    <item>
+      <title>Ｓｔａｒ　Ｌｉｂｒａｒｙ</title>
+      <dc:title>Ｓｔａｒ　Ｌｉｂｒａｒｙ！</dc:title>
+      <dc:creator>架空, 花子, 1975-</dc:creator>
+      <dc:creator>見本/太郎</dc:creator>
+      <dcndl:creatorTranscription>カクウ, ハナコ</dcndl:creatorTranscription>
+      <dcndl:volume>巻一</dcndl:volume>
+      <dcndl:volumeTitle>はじまり</dcndl:volumeTitle>
+      <dcndl:seriesTitle>架空コミックス　ＫＡＫＵ</dcndl:seriesTitle>
+      <dc:publisher>架空出版</dc:publisher>
+      <dcterms:issued>１９９７．１２</dcterms:issued>
+      <dc:identifier xsi:type="dcndl:ISBN">4-08-872509-3</dc:identifier>
+    </item>
+    <!-- 桁の足りない ISBN と、誤りの ISBN は使わない。著者が無い -->
+    <item>
+      <title>海辺の時計店</title>
+      <dc:title>海辺の時計店</dc:title>
+      <dcndl:volume>13-14-15</dcndl:volume>
+      <dcterms:issued>[1997]</dcterms:issued>
+      <dc:identifier xsi:type="dcndl:ISBN">408872509</dc:identifier>
+      <dc:identifier xsi:type="dcndl:ErrorISBN">9789999000028</dc:identifier>
+    </item>
+    <!-- タイトルの無い記録は捨てる -->
+    <item>
+      <title></title>
+      <dc:title></dc:title>
+    </item>
+  </channel>
+</rss>

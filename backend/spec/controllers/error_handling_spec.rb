@@ -52,6 +52,15 @@ RSpec.describe ErrorHandling, type: :controller do
     expect(response).to have_http_status(:unauthorized)
   end
 
+  it "本の情報の取得先の失敗は EX で返す" do
+    expect(raising(BookSources::RequestFailed.new("x"))["code"]).to eq "EX-01"
+    expect(response).to have_http_status(:bad_gateway)
+    expect(raising(BookSources::RateLimited.new("x"))["code"]).to eq "EX-02"
+    expect(response).to have_http_status(:service_unavailable)
+    expect(raising(BookSources::InvalidResponse.new("x"))["code"]).to eq "EX-03"
+    expect(response).to have_http_status(:bad_gateway)
+  end
+
   it "例外のメッセージは画面に返さない" do
     body = raising(RuntimeError.new("内部の詳しい情報"))
     expect(body["message"]).to eq "サーバーで問題が起きました"

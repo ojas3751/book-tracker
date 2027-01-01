@@ -321,6 +321,7 @@ DEPENDENCIES
   brakeman
   bundler-audit
   debug
+  nokogiri
   puma (>= 5.0)
   rack-cors
   rails (~> 8.1.4)

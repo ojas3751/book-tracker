@@ -4,6 +4,7 @@ import {
   NO_LABEL,
   bookMeta,
   filterByLabels,
+  isIsbnShape,
   labelOptions,
   salesDateText,
   volumeToAdd,
@@ -50,6 +51,20 @@ describe("著者・判型・発売日", () => {
       "架空 花子・文庫・2026/04/03",
     );
     expect(bookMeta({ authors: null, book_format: null, sales_date_raw: "c1999" })).toBe("c1999");
+  });
+});
+
+describe("ISBN の形", () => {
+  test.each([
+    ["9784999900011", true],
+    ["978-4-9999-0001-1", true],
+    ["４９９９９０００１X", true],
+    ["499990001x", true],
+    ["青の祓魔師", false],
+    ["978499990001", false],
+    ["", false],
+  ])("%s は %s", (value, expected) => {
+    expect(isIsbnShape(value)).toBe(expected);
   });
 });
 

@@ -132,6 +132,35 @@ describe("本の登録の検索", () => {
     expect(getMock).toHaveBeenCalledTimes(2);
   });
 
+  test("ISBN の形でない語のまま ISBN に切り替えると、検索せずに結果を消し、戻すと検索し直す", async () => {
+    getMock.mockResolvedValue(found([book(1)]));
+    render(<RegisterScreen />);
+    search("架空");
+    await screen.findByText("1件見つかりました");
+
+    fireEvent.click(screen.getByRole("button", { name: "ISBN" }));
+    expect(screen.queryByRole("list", { name: "検索結果" })).toBeNull();
+    expect(screen.getByRole("searchbox")).toHaveProperty("value", "架空");
+    expect(getMock).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "タイトル" }));
+    await screen.findByText("1件見つかりました");
+    expect(getMock).toHaveBeenCalledTimes(2);
+  });
+
+  test("ISBN の形の語なら、ISBN に切り替えると検索し直す", async () => {
+    getMock.mockResolvedValue(found([book(1)]));
+    render(<RegisterScreen />);
+    search("978-4-9999-0001-1");
+    await screen.findByText("1件見つかりました");
+
+    fireEvent.click(screen.getByRole("button", { name: "ISBN" }));
+    await screen.findByText("1件見つかりました");
+    expect(getMock).toHaveBeenLastCalledWith("/api/book_search", {
+      params: { query: { by: "isbn", q: "978-4-9999-0001-1" } },
+    });
+  });
+
   test("あとから始めた検索の結果を、前の検索の応答で上書きしない", async () => {
     let answerFirst: (value: unknown) => void = () => {};
     getMock.mockReturnValueOnce(new Promise((resolve) => (answerFirst = resolve)));

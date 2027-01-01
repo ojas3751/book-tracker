@@ -7,7 +7,7 @@ import { Segmented } from "@/components/Segmented";
 import { api } from "@/lib/api/client";
 import { type AppError, toAppError } from "@/lib/api/errors";
 import { request } from "@/lib/api/request";
-import { type FoundBook, type LabelOption, filterByLabels, labelOptions } from "@/lib/bookSearch";
+import { type FoundBook, type LabelOption, filterByLabels, isIsbnShape, labelOptions } from "@/lib/bookSearch";
 import { useStarted } from "@/lib/useStarted";
 import { type ViewMode, useViewMode } from "@/lib/viewMode";
 import { SearchResults } from "./SearchResults";
@@ -32,6 +32,8 @@ const PLACEHOLDERS: Record<Field, string> = {
 /** id は検索の通し番号。あとから始めた検索の結果を、前の検索の応答で上書きしないために使う */
 type Query = { id: number; by: Field; q: string };
 type Search =
+  // 項目を ISBN に切り替えて、ISBN の入力を待っている。結果は出さないが、検索したことは覚えておく
+  | (Query & { status: "waiting" })
   | (Query & { status: "loading" })
   | (Query & { status: "ok"; books: FoundBook[]; truncated: boolean })
   | (Query & { status: "error"; error: AppError });
@@ -69,11 +71,18 @@ export function RegisterScreen() {
     run(field, word);
   }
 
-  // 検索したあとで項目を変えたら、検索し直す
+  // 検索したあとで項目を変えたら、検索し直す。ただし、ISBN の形でない語のまま ISBN に切り替えたときは、
+  // エラーになるだけなので検索せず、前の結果を消して入力を待つ（語は欄に残す）
   function changeField(next: Field) {
     if (next === field) return;
     setField(next);
-    if (search) run(next, word);
+    if (!search) return;
+    if (next === "isbn" && !isIsbnShape(word)) {
+      // 番号を進めて、途中の検索の応答を受け付けないようにする
+      setSearch({ status: "waiting", id: ++lastId.current, by: next, q: search.q });
+      return;
+    }
+    run(next, word);
   }
 
   return (
@@ -99,7 +108,7 @@ export function RegisterScreen() {
       {/* 取得先の利用条件で求められる表示（要件定義書 4.9 の「クレジット表示」） */}
       <p className="text-xs text-fg-3">国立国会図書館サーチの API を利用しています</p>
 
-      {!search && (
+      {(!search || search.status === "waiting") && (
         <Message>タイトル・著者・ISBNで探して、登録する本を選びます</Message>
       )}
       {search?.status === "loading" && (

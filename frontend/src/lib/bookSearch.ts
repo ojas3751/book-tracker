@@ -30,6 +30,14 @@ export function bookMeta(book: Pick<FoundBook, "authors" | "book_format" | "sale
     .join("・");
 }
 
+/**
+ * ISBN の形（10桁か13桁）か。全角、ハイフン、空白の扱いは、Rails の Isbn.parse（app/models/isbn.rb）と同じにする
+ */
+export function isIsbnShape(value: string): boolean {
+  const digits = value.normalize("NFKC").replace(/[\s\-‐−]/g, "").toUpperCase();
+  return /^(\d{13}|\d{9}[\dX])$/.test(digits);
+}
+
 /** レーベル名の無い本をまとめる選択肢の値（レーベル名は空文字にならないので、重ならない） */
 export const NO_LABEL = "";
 

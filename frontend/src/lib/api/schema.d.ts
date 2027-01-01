@@ -152,6 +152,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/registration_draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 登録内容の入力欄の初期値を返す
+         * @description ISBN の本を取得先で調べ、入力欄に出す書誌データ、初期値、自分のシリーズの一覧を返す
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description ハイフンと空白があってもよく、10桁でも13桁でもよい */
+                    isbn: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 初期値 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RegistrationDraft"];
+                    };
+                };
+                /** @description ログインしていない（AU-01） */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description 取得先に無い（RQ-02） */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description ISBN の形ではない（RQ-03） */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/session": {
         parameters: {
             query?: never;
@@ -284,6 +353,160 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * タグと購入場所の一覧を返す
+         * @description kind が store は購入場所、general は自由なタグ。種類ごとに並び順で返す
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 一覧 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TagList"];
+                    };
+                };
+                /** @description ログインしていない（AU-01） */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/user_books": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 本棚に登録する
+         * @description 画面からは ISBN と入力した値だけを受け取り、書誌情報は取得先の応答から入れる。series_id（既存のシリーズ）と new_series_name（新規に作る）はどちらか一方か、どちらも null（なし）。新刊候補にある本は、候補を「本棚に追加した」にする
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UserBookInput"];
+                };
+            };
+            responses: {
+                /** @description 登録した */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserBookCreated"];
+                    };
+                };
+                /** @description 項目が足りないか、型が違う（RQ-01） */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description ログインしていない（AU-01） */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description 別のサイトからの送信（AU-03） */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description 取得先に本が無い、自分のシリーズではない（RQ-02） */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description 登録済み（RQ-04） */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description 入力の誤り（RQ-03） */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description 取得先から取れない（EX-01） */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -320,6 +543,95 @@ export interface components {
             cover_url: string | null;
             /** @description 登録済みなら、本棚の登録の番号 */
             user_book_id: number | null;
+        };
+        RegistrationDraft: {
+            book: {
+                /** @description ハイフンなしの13桁 */
+                isbn: string;
+                title: string;
+                sub_title: string | null;
+                /** @description レーベル名 */
+                series_name: string | null;
+                authors: string | null;
+                publisher: string | null;
+                /** @enum {string|null} */
+                book_format: "tankobon" | "bunko" | "shinsho" | "comic" | null;
+                sales_date_raw: string | null;
+                /** Format: date */
+                sales_date: string | null;
+            };
+            /** @description 登録済みなら、本棚の登録の番号 */
+            user_book_id: number | null;
+            initial: {
+                /** @enum {string} */
+                series_choice: "existing" | "new" | "none";
+                /** @description series_choice が existing のシリーズ */
+                series_id: number | null;
+                /** @description 新規に作るときの表示名 */
+                new_series_name: string;
+                volume: number | null;
+                /**
+                 * @description 新規のシリーズの追う判型。既存のシリーズはそのシリーズの値を使う
+                 * @enum {string}
+                 */
+                preferred_format: "any" | "tankobon" | "bunko" | "shinsho" | "comic";
+                /** @description 新規のシリーズの「新刊を追う」 */
+                tracking: boolean;
+            };
+            series: components["schemas"]["SeriesOption"][];
+        };
+        SeriesOption: {
+            id: number;
+            name: string;
+            /** @enum {string} */
+            preferred_format: "any" | "tankobon" | "bunko" | "shinsho" | "comic";
+            tracking: boolean;
+            /** @description 最後に登録した購入済みの本の媒体と購入場所。無ければ null */
+            last_purchase: {
+                /** @enum {string} */
+                media_type: "paper" | "ebook";
+                store_tag_id: number | null;
+            } | null;
+        };
+        UserBookInput: {
+            isbn: string;
+            /** @description 既存のシリーズに入れる */
+            series_id?: number | null;
+            /** @description シリーズを新規に作る */
+            new_series_name?: string | null;
+            tracking?: boolean | null;
+            /** @enum {string|null} */
+            preferred_format?: "any" | "tankobon" | "bunko" | "shinsho" | "comic" | null;
+            /** @description シリーズに入れるときだけ使う */
+            volume?: number | null;
+            /** @enum {string} */
+            purchase_status: "purchased" | "planned" | "skip";
+            /**
+             * @description 購入済みのときは必須。ほかは null
+             * @enum {string|null}
+             */
+            read_status?: "tsundoku" | "reading" | "finished" | null;
+            /**
+             * @description 購入済みのときは必須。ほかは null
+             * @enum {string|null}
+             */
+            media_type?: "paper" | "ebook" | null;
+            /** @description 購入済みのときは必須。ほかは null */
+            store_tag_id?: number | null;
+            /** @description 自由なタグ */
+            tag_ids?: number[];
+        };
+        UserBookCreated: {
+            user_book_id: number;
+            series_id: number | null;
+        };
+        TagList: {
+            tags: {
+                id: number;
+                name: string;
+                /** @enum {string} */
+                kind: "store" | "general";
+            }[];
         };
         Error: {
             error: {

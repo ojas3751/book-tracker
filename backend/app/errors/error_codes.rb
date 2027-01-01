@@ -16,6 +16,7 @@ module ErrorCodes
     bad_request: Entry.new(code: "RQ-01", status: 400, message: "リクエストの形が正しくありません"),
     not_found: Entry.new(code: "RQ-02", status: 404, message: "見つかりませんでした"),
     invalid: Entry.new(code: "RQ-03", status: 422, message: "入力した内容を確かめてください"),
+    already_registered: Entry.new(code: "RQ-04", status: 409, message: "この本はすでに登録されています"),
     db_unavailable: Entry.new(code: "DB-01", status: 503, message: "データベースにつながりません"),
     internal: Entry.new(code: "SV-01", status: 500, message: "サーバーで問題が起きました"),
     book_source_failed: Entry.new(code: "EX-01", status: 502, message: "本の情報を取得できませんでした"),

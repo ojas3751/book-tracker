@@ -13,7 +13,8 @@ class UserBook < ApplicationRecord
   has_many :tags, through: :user_book_tags
 
   validates :book_id, uniqueness: { scope: :user_id }
-  validates :volume, numericality: { only_integer: true, greater_than_or_equal_to: 0 }, allow_nil: true
+  # 上限は、桁あふれを入力の誤りとして返すため（DB の列の範囲を超えると、サーバーの不具合の扱いになる）
+  validates :volume, numericality: { only_integer: true, in: 0..TitleVolume::MAX_VOLUME }, allow_nil: true
   # 星5つを 0.5 刻みで、1〜10 の整数にして持つ（星1つ＝2）
   validates :rating, numericality: { only_integer: true, in: 1..10 }, allow_nil: true
 

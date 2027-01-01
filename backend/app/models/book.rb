@@ -11,6 +11,9 @@ class Book < ApplicationRecord
   # 判型。nil は分からない（取得先が返さないことがある）
   enum :book_format, %w[tankobon bunko shinsho comic].index_with(&:itself), prefix: true, validate: { allow_nil: true }
 
+  # そのユーザーが使える書誌データ（共有の本と、自分が手で入力した本）
+  scope :visible_to, ->(user) { where(owner_user_id: [ nil, user.id ]) }
+
   # ISBN はハイフンなしの 13 桁で持つ。10 桁は保存の前と、ISBN で探すときに 13 桁にする
   normalizes :isbn, with: ->(isbn) { Isbn.to13(isbn) }
 

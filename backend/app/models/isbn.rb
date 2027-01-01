@@ -3,6 +3,12 @@
 module Isbn
   ISBN10 = /\A\d{9}[\dX]\z/
 
+  # 書き方のばらつき（ハイフン、空白、全角）を除いて 13 桁にする。ISBN の形でなければ nil
+  def self.parse(value)
+    isbn = to13(value.to_s.unicode_normalize(:nfkc).gsub(/[\s\-‐−]/, "").upcase)
+    isbn if isbn.match?(/\A\d{13}\z/)
+  end
+
   # 10 桁の ISBN は 13 桁にする。それ以外はそのまま返す（形の確かめは呼ぶ側でする）。
   # 10 桁のチェックの数字は確かめない（13 桁では計算し直すので使わない）
   def self.to13(value)

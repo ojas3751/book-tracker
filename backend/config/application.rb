@@ -53,5 +53,8 @@ module Backend
     # 書き込みの API を受け付ける送り元（Origin）。画面と API が同じ場所にあるとき（本番）は、届いた先と同じ送り元を常に許す。
     # 手元の開発では画面（3001）から Rails（3000）を直接呼ぶので、config/environments/development.rb で足す
     config.x.allowed_origins = []
+
+    # 本の情報の取得先（要件定義書 2.1。app/services/book_sources.rb）。テストでは偽の取得先にする
+    config.x.book_source = ENV["BOOK_SOURCE"].presence || "ndl"
   end
 end

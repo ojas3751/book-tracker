@@ -21,6 +21,9 @@ gem "tzinfo-data", platforms: %i[ windows jruby ]
 # Reduces boot times through caching; required in config/boot.rb
 gem "bootsnap", require: false
 
+# 本の情報の取得先の XML を読む（要件定義書 2.2）。Rails の依存に入っているものを直接使う
+gem "nokogiri"
+
 group :development do
   # 手元の開発でだけ、画面（3001）から Rails（3000）を呼べるようにする（config/initializers/cors.rb）
   gem "rack-cors"

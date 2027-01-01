@@ -124,6 +124,8 @@ jobs:
       DB_PASSWORD: ci-only
       OWNER_LOGIN_ID: e2e-owner
       OWNER_PASSWORD: e2e-dummy-password
+      # 本の情報の取得先は偽物にする（外の API を呼ばない）
+      BOOK_SOURCE: fake
     steps:
       - uses: actions/checkout@v7
 

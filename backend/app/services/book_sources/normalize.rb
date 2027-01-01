@@ -1,8 +1,8 @@
 module BookSources
   # 取得先ごと、記録ごとに違う書き方をそろえる（要件定義書 2.2、3.7.6）
   module Normalize
-    KANJI_DIGITS = %w[一 二 三 四 五 六 七 八 九].each.with_index(1).to_h.freeze
-    KANJI_NUMBER = "[一二三四五六七八九十百]+"
+    KANJI_DIGITS = %w[〇 一 二 三 四 五 六 七 八 九].each.with_index.to_h.freeze
+    KANJI_NUMBER = "[〇一二三四五六七八九十百]+"
     # 番号のすぐ後ろに付く分冊の印（「4-1」「4-I」「4上」）。「-」の後ろを1桁に限るのは、
     # まとめ本の範囲（13-14）と分けるため
     SPLIT_MARK = '(?:-(?:\d|[IVX]+)|-?(?:上|中|下|前編|後編)巻?)'
@@ -81,6 +81,9 @@ module BookSources
     private_class_method :plain_number?
 
     def kanji_to_i(text)
+      # 十・百が無ければ、数字を並べた形（一二 = 12）
+      return text.each_char.map { |char| KANJI_DIGITS.fetch(char) }.join.to_i unless text.match?(/[十百]/)
+
       total = 0
       digit = 0
       text.each_char do |char|

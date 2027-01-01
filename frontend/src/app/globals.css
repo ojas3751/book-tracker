@@ -49,6 +49,10 @@
   /* 別の版（文庫版など）の目印（モックの --variant-bg、--variant-text） */
   --color-variant-bg: light-dark(#f3e8d4, #3a2e1a);
   --color-variant-fg: light-dark(#7a4d00, #f0c47a);
+  /* 本の表紙の上の文字と、表紙に重ねる印の地（モックの .cover、.badge-count）。表紙の色は表示の色で変えないので、こちらも変えない */
+  --color-on-cover: #ffffff;
+  --color-cover-badge: rgb(0 0 0 / 0.74);
+
   /* ポップアップの後ろを暗くする色 */
   --color-backdrop: rgb(0 0 0 / 0.4);
 

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { PHONE_QUERY } from "@/lib/useIsPhone";
 
@@ -13,6 +13,21 @@ describe("globals.css の色の名前", () => {
     const colorNames = [...css.matchAll(/--color-([a-z0-9-]+)\s*:/g)].map((m) => m[1]);
     expect(colorNames.length).toBeGreaterThan(0);
     expect(colorNames.filter((name) => FONT_SIZE_NAMES.includes(name))).toEqual([]);
+  });
+});
+
+// globals.css で Tailwind の既定の色（白と黒を含む）を消しているので、text-white などは書いても何も当たらない
+// （M2-4 で、表紙の文字が黒くなった）
+describe("Tailwind の既定の色の class", () => {
+  test("部品の中で使っていない", () => {
+    const files = readdirSync("src", { recursive: true, encoding: "utf8" }).filter(
+      (file) => file.endsWith(".tsx") && !file.endsWith(".test.tsx"),
+    );
+    expect(files.length).toBeGreaterThan(0);
+    const used = files.filter((file) =>
+      /\b(text|bg|border|ring|fill|stroke|accent|from|to)-(white|black)\b/.test(readFileSync(`src/${file}`, "utf8")),
+    );
+    expect(used).toEqual([]);
   });
 });
 

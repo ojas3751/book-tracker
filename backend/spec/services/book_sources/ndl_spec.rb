@@ -57,6 +57,19 @@ RSpec.describe BookSources::Ndl do
       )
     end
 
+    it "分冊は、タイトルの後ろに巻の欄の文字を付けて区別する" do
+      items = [ "上", "4-1" ].map do |volume|
+        "<item><dc:title>架空の冒険</dc:title><dcndl:volume>#{volume}</dcndl:volume>" \
+          "<dcndl:seriesTitle>架空文庫 ; 7</dcndl:seriesTitle></item>"
+      end
+      body = xml.sub(%r{<item>.*</item>}m, items.join)
+      split = adapter(body:).search(title: "x").records
+
+      expect(split.map(&:title)).to eq [ "架空の冒険 上", "架空の冒険 4-1" ]
+      expect(split.map(&:volume)).to eq [ nil, 4 ]
+      expect(split.map(&:series_name).uniq).to eq [ "架空文庫" ]
+    end
+
     it "使えない ISBN は無いものとして扱う" do
       expect(records[2].to_h).to include(isbn: nil, authors: nil, volume: nil, sales_date: Date.new(1997, 1, 1))
     end

@@ -67,19 +67,20 @@ module BookSources
       return unless title
 
       issued = text(item, "dcterms:issued")
+      volume = text(item, "dcndl:volume")
       Record.new(
         source: "ndl",
-        title:,
+        title: Normalize.title_with_volume(title, volume),
         isbn: item.xpath(ISBN_XPATH, NAMESPACES).filter_map { |node| Isbn.parse(node.text) }.first,
         sub_title: Normalize.title(text(item, "dcndl:volumeTitle")),
-        series_name: Normalize.label(text(item, "dcndl:seriesTitle")),
+        series_name: Normalize.series_name(text(item, "dcndl:seriesTitle")),
         authors: Normalize.names(texts(item, "dc:creator")),
         title_kana: Normalize.title(text(item, "dcndl:titleTranscription")),
         author_kana: Normalize.names(texts(item, "dcndl:creatorTranscription")),
         publisher: texts(item, "dc:publisher").filter_map { |name| Normalize.label(name) }.uniq.join("/"),
         sales_date_raw: issued,
         sales_date: Normalize.sales_date(issued),
-        volume: Normalize.volume(text(item, "dcndl:volume"))
+        volume: Normalize.volume(volume)
       )
     end
 

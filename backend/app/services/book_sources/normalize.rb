@@ -1,11 +1,14 @@
 module BookSources
   # 取得先ごと、記録ごとに違う書き方をそろえる（要件定義書 2.2、3.7.6）
   module Normalize
-    # 上中下と前後編は、順序の値にする（3.7.5）
-    ORDER_WORDS = { "上" => 1, "中" => 2, "下" => 3, "前編" => 1, "後編" => 2 }.freeze
     KANJI_DIGITS = %w[一 二 三 四 五 六 七 八 九].each.with_index(1).to_h.freeze
+    KANJI_NUMBER = "[一二三四五六七八九十百]+"
+    # 番号のすぐ後ろに付く分冊の印（「4-1」「4-I」「4上」）。「-」の後ろを1桁に限るのは、
+    # まとめ本の範囲（13-14）と分けるため
+    SPLIT_MARK = '(?:-(?:\d|[IVX]+)|-?(?:上|中|下|前編|後編)巻?)'
     # 巻数のあとに続いてよいもの。これ以外（13-14-15、40億 など）は、1冊の巻数ではないとみなす
     VOLUME_END = '(?=\z|\s|[(\[/:]|巻)'
+    VOLUME_PREFIX = /\A(巻|第|vol\.?)\s*/i
     # 上旬・中旬・下旬の仮の日（3.7.6）
     PARTS_OF_MONTH = { "上旬" => 5, "中旬" => 15, "下旬" => 25 }.freeze
 
@@ -19,6 +22,11 @@ module BookSources
     # レーベル名と出版社
     def label(value)
       value.to_s.unicode_normalize(:nfkc).squish.presence
+    end
+
+    # 取得先のシリーズ名の欄（レーベル名）。「○○文庫 ; 7」の「;」より後ろは通し番号なので除く
+    def series_name(value)
+      label(value)&.split(";")&.first.to_s.strip.presence
     end
 
     # 著者名の一覧。「尾田, 栄一郎, 1975-」「尾田/栄一郎」のような名前は「尾田 栄一郎」にそろえ、
@@ -47,17 +55,30 @@ module BookSources
       Date.new(year, month, day)
     end
 
-    # 取得先が分けて返す巻数（「巻116」「巻一」「巻2 (副題)」「上」）。数にできなければ nil
+    # 取得先が分けて返す巻数（「巻116」「巻一」「巻2 (副題)」「4-1」）。数にできなければ nil。
+    # 「上」「下」だけのときも nil（何巻目の上下かが分からないので、順序の値は入れない。3.7.5）
     def volume(value)
-      text = value.to_s.unicode_normalize(:nfkc).strip.sub(/\A(巻|第|vol\.?)\s*/i, "")
-      word = ORDER_WORDS.keys.find { |key| text.match?(/\A#{key}#{VOLUME_END}/) }
-      return ORDER_WORDS[word] if word
-
-      number = text[/\A(\d+|[一二三四五六七八九十百]+)#{VOLUME_END}/, 1]
+      text = value.to_s.unicode_normalize(:nfkc).strip.sub(VOLUME_PREFIX, "")
+      number = text[/\A(\d+|#{KANJI_NUMBER})#{SPLIT_MARK}?#{VOLUME_END}/, 1]
       return unless number
 
       number.match?(/\A\d/) ? number.to_i : kanji_to_i(number)
     end
+
+    # 分冊は、取得先のタイトルが同じで区別できない。巻の欄が単なる番号（副題付きを含む）でなければ、
+    # その文字をタイトルの後ろに付ける
+    def title_with_volume(title, value)
+      mark = value.to_s.unicode_normalize(:nfkc).squish.sub(/\A[:; ]+/, "")
+      return title if mark.empty? || plain_number?(mark)
+      return title if title.end_with?(" #{mark}", "(#{mark})", "（#{mark}）")
+
+      "#{title} #{mark}"
+    end
+
+    def plain_number?(text)
+      text.sub(VOLUME_PREFIX, "").match?(/\A(\d+|#{KANJI_NUMBER})\s*巻?\s*(\(.*\))?\z/)
+    end
+    private_class_method :plain_number?
 
     def kanji_to_i(text)
       total = 0

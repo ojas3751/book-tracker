@@ -18,11 +18,41 @@ RSpec.describe BookSources::Normalize do
     {
       "巻116" => 116, "5" => 5, "５" => 5, "Vol.9" => 9, "第3巻" => 3, "巻一" => 1, "巻十" => 10,
       "巻二十三" => 23, "巻百五" => 105, "巻2 (Versus!!バギー海賊団)" => 2, "巻4/4" => 4,
-      "上" => 1, "中" => 2, "下" => 3, "前編" => 1, "後編" => 2,
-      "13-14-15" => nil, "巻40億" => nil, "巻四十億" => nil, "巻千" => nil, "COLOR WALK 9" => nil,
+      "13-14-15" => nil, "13-14" => nil, "巻40億" => nil, "巻四十億" => nil, "巻千" => nil, "COLOR WALK 9" => nil,
       "ローグタウン編" => nil, "下町編" => nil, nil => nil
     }.each do |value, volume|
       expect(described_class.volume(value)).to eq(volume), "#{value.inspect} → #{volume.inspect}"
+    end
+  end
+
+  it "分冊は、何巻目かが分かるときだけ、その番号にする（3.7.5）" do
+    {
+      "4-1" => 4, "4-3" => 4, "4-I" => 4, "4 上" => 4, "4(下)" => 4, "4上" => 4, "4-下" => 4, "第4巻上" => 4,
+      "上" => nil, "中" => nil, "下" => nil, "上巻" => nil, "下巻" => nil, "前編" => nil, "後編" => nil,
+      "上下" => nil, "4下町" => nil
+    }.each do |value, volume|
+      expect(described_class.volume(value)).to eq(volume), "#{value.inspect} → #{volume.inspect}"
+    end
+  end
+
+  it "巻の欄が単なる番号でないときは、その文字をタイトルの後ろに付ける" do
+    {
+      "上" => "架空の冒険 上", "下巻" => "架空の冒険 下巻", "４－１" => "架空の冒険 4-1", ": セット" => "架空の冒険 セット",
+      "巻116" => "架空の冒険", "第3巻" => "架空の冒険", "巻二" => "架空の冒険", "巻2 (海の章)" => "架空の冒険", nil => "架空の冒険"
+    }.each do |value, title|
+      expect(described_class.title_with_volume("架空の冒険", value)).to eq(title), value.inspect
+    end
+    expect(described_class.title_with_volume("架空の冒険 上", "上")).to eq "架空の冒険 上"
+    # タイトルの言葉が同じ字で終わるだけのときは、付ける
+    expect(described_class.title_with_volume("坂の上", "上")).to eq "坂の上 上"
+  end
+
+  it "レーベル名の通し番号を除く" do
+    {
+      "架空文庫 ; 7" => "架空文庫", "架空文庫 ; ロ-1-7. 架空の冒険 ; 7" => "架空文庫",
+      "架空コミックス" => "架空コミックス", nil => nil
+    }.each do |value, name|
+      expect(described_class.series_name(value)).to eq(name), value.inspect
     end
   end
 

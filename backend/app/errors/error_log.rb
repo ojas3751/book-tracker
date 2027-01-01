@@ -5,9 +5,11 @@ module ErrorLog
   # メッセージに登録した内容が入るおそれがある例外。種類だけを書き、メッセージは書かない
   #   StatementInvalid：失敗した SQL の文と値を含む
   #   ParseError：読めなかったリクエストの中身を含む
+  #   BadRequest：読めなかった URL のクエリや本文の値を含む
   MESSAGE_EXCLUDED = [
     ActiveRecord::StatementInvalid,
-    ActionDispatch::Http::Parameters::ParseError
+    ActionDispatch::Http::Parameters::ParseError,
+    ActionController::BadRequest
   ].freeze
 
   MESSAGE_MAX_LENGTH = 500

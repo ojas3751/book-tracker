@@ -46,6 +46,11 @@ module Backend
     # config/initializers/silence_request_logs.rb で止める）。開発とテストでも同じにして、本番で残るものを手元で確かめられるようにする
     config.middleware.delete Rails::Rack::Logger
 
+    # 400 や 404 で返す例外を、Rails の標準の記録に書かない。壊れた文字を含む URL や本文の例外は、
+    # 例外の文に値（検索語、ログインの入力など）が入る。コントローラより前で起きるので、ErrorLog では止められない。
+    # コントローラの中で起きたものは、今まで通り ErrorLog に書く
+    config.action_dispatch.log_rescued_responses = false
+
     # ログインの状態を Cookie で持つ（要件定義書 7.5）。API だけのモードでは Cookie の仕組みが外れているので戻す。
     # Rails のセッション（Cookie に中身を入れる仕組み）は使わず、署名付きの Cookie に sessions の id だけを入れる
     config.middleware.use ActionDispatch::Cookies

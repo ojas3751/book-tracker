@@ -58,7 +58,7 @@ module BookSources
     # 取得先が分けて返す巻数（「巻116」「巻一」「巻2 (副題)」「4-1」）。数にできなければ nil。
     # 「上」「下」だけのときも nil（何巻目の上下かが分からないので、順序の値は入れない。3.7.5）
     def volume(value)
-      text = value.to_s.unicode_normalize(:nfkc).strip.sub(VOLUME_PREFIX, "")
+      text = unbracket(value.to_s.unicode_normalize(:nfkc).strip.sub(VOLUME_PREFIX, ""))
       number = text[/\A(\d+|#{KANJI_NUMBER})#{SPLIT_MARK}?#{VOLUME_END}/, 1]
       return unless number
 
@@ -76,9 +76,15 @@ module BookSources
     end
 
     def plain_number?(text)
-      text.sub(VOLUME_PREFIX, "").match?(/\A(\d+|#{KANJI_NUMBER})\s*巻?\s*(\(.*\))?\z/)
+      unbracket(text.sub(VOLUME_PREFIX, "")).match?(/\A(\d+|#{KANJI_NUMBER})\s*巻?\s*(\(.*\))?\z/)
     end
     private_class_method :plain_number?
+
+    # 「[2]」は、図書館の目録で、本に無い情報を補ったときの書き方。番号として読む
+    def unbracket(text)
+      text.sub(/\A\[(\d+|#{KANJI_NUMBER})\]/, '\1')
+    end
+    private_class_method :unbracket
 
     def kanji_to_i(text)
       # 十・百が無ければ、数字を並べた形（一二 = 12）
@@ -98,6 +104,5 @@ module BookSources
       end
       total + digit
     end
-    private_class_method :kanji_to_i
   end
 end

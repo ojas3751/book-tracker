@@ -12,9 +12,23 @@ RSpec.describe Book do
   end
 
   describe "ISBN" do
-    it "ハイフンなしの 13 桁と、最後が X の 10 桁は保存できる" do
+    it "ハイフンなしの 13 桁は保存できる" do
       expect(Book.new(title: "本", source: :rakuten, isbn: "9784088820002")).to be_valid
-      expect(Book.new(title: "本", source: :rakuten, isbn: "408882000X")).to be_valid
+    end
+
+    it "10 桁は 13 桁にして持つ（最後が X のものも）" do
+      expect(create_book(isbn: "4088725093").reload.isbn).to eq "9784088725093"
+      expect(create_book(isbn: "080442957X").reload.isbn).to eq "9780804429573"
+    end
+
+    it "10 桁で探しても、13 桁で持っている本が見つかる" do
+      book = create_book(isbn: "9784088725093")
+      expect(Book.find_by(isbn: "4088725093")).to eq book
+    end
+
+    it "同じ本を 10 桁と 13 桁で二重に作れない" do
+      create_book(isbn: "9784088725093")
+      expect(Book.new(title: "本", source: :rakuten, isbn: "4088725093")).not_to be_valid
     end
 
     it "ハイフン付きや桁の違うものは保存できない" do
@@ -30,6 +44,18 @@ RSpec.describe Book do
     it "ISBN のない本は何冊でも作れる" do
       create_book(source: :manual, owner_user: user, isbn: nil)
       expect { create_book(source: :manual, owner_user: user, isbn: nil) }.not_to raise_error
+    end
+  end
+
+  describe "判型（2.1）" do
+    it "決まった値と、分からない（nil）は保存できる" do
+      [ "tankobon", "bunko", "shinsho", "comic", nil ].each do |book_format|
+        expect(Book.new(title: "本", source: :rakuten, book_format: book_format)).to be_valid
+      end
+    end
+
+    it "決まっていない値は保存できない" do
+      expect(Book.new(title: "本", source: :rakuten, book_format: "any")).not_to be_valid
     end
   end
 

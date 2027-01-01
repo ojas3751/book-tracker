@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_000002) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_01_000001) do
   create_table "books", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.string "isbn", limit: 13
     t.string "title", null: false
@@ -22,8 +22,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000002) do
     t.string "publisher"
     t.string "sales_date_raw"
     t.date "sales_date"
-    t.integer "size"
-    t.string "genre_id"
+    t.string "book_format"
     t.text "cover_url"
     t.text "item_url"
     t.string "source", null: false

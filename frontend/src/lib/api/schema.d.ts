@@ -4,6 +4,95 @@
  */
 
 export interface paths {
+    "/api/book_search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 本を検索する
+         * @description 取得先（今は NDL サーチ）を検索して、ISBN ごとに1件にまとめ、発売日の新しい順に返す。ISBN の無い本は含まない。同じ検索の結果は10分の間メモリに残す。取得先が混み合っている（429）ときは、間を空けて2回まで呼び直す
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description 検索する項目 */
+                    by: "title" | "author" | "isbn";
+                    /** @description 検索語。ISBN はハイフンと空白があってもよく、10桁でも13桁でもよい */
+                    q: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 検索の結果 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BookSearchResult"];
+                    };
+                };
+                /** @description 検索する項目か検索語が無い（RQ-01） */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description ログインしていない（AU-01） */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description ISBN の形ではない、検索語が長すぎる（RQ-03） */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description 取得先から取れない（EX-01）、応答を読めない（EX-03） */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description 取得先が混み合っている（EX-02） */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -204,6 +293,33 @@ export interface components {
                 /** @description ログインの ID */
                 login_id: string;
             };
+        };
+        BookSearchResult: {
+            books: components["schemas"]["FoundBook"][];
+            /** @description 取得先の上限（500件）で、一部しか取れなかった */
+            truncated: boolean;
+        };
+        FoundBook: {
+            /** @description ハイフンなしの13桁 */
+            isbn: string;
+            title: string;
+            sub_title: string | null;
+            /** @description レーベル名 */
+            series_name: string | null;
+            /** @description 複数のときは / でつなぐ */
+            authors: string | null;
+            publisher: string | null;
+            /** @enum {string|null} */
+            book_format: "tankobon" | "bunko" | "shinsho" | "comic" | null;
+            /** @description 取得先の発売日の文字列。表示に使う */
+            sales_date_raw: string | null;
+            /** Format: date */
+            sales_date: string | null;
+            /** @description 取得先が巻数を分けて返すときだけ */
+            volume: number | null;
+            cover_url: string | null;
+            /** @description 登録済みなら、本棚の登録の番号 */
+            user_book_id: number | null;
         };
         Error: {
             error: {

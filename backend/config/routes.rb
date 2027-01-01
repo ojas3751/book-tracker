@@ -12,6 +12,9 @@ Rails.application.routes.draw do
     # ログイン（POST）、ログイン中のユーザー（GET）、ログアウト（DELETE）
     resource :session, only: %i[show create destroy]
 
+    # 本の登録の検索（取得先を呼ぶ）
+    resource :book_search, only: :show
+
     # どの API にも当たらない URL は、ほかのエラーと同じ形の 404 にする。必ず最後に書く
     match "*path" => "not_found#show", via: :all, format: false
   end

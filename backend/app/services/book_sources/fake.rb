@@ -21,7 +21,7 @@ module BookSources
       # 発売予定
       book("9789999000059", "星降る図書室 4", sales_date: Date.new(2030, 1, 4)),
       # 同じ ISBN の別の記録（図書館の記録のように、巻数が分かれている）
-      book("9789999000011", "星降る図書室", volume: 1, sales_date: Date.new(2025, 4, 1)),
+      book("9789999000011", "星降る図書室", volume: 1, sales_date: Date.new(2025, 4, 1), sales_date_raw: "2025.4"),
       # ISBN の無い記録
       book(nil, "星降る図書室 公式ガイド"),
       book("9789999000066", "星降る図書室 小説版", series_name: "架空文庫", authors: "架空 花子/見本 太郎",

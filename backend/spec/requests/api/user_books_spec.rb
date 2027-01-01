@@ -240,6 +240,18 @@ RSpec.describe "User book API", type: :request do
       expect(candidate.reload).to have_attributes(state: "added", dismiss_reason: nil, dismissed_at: nil)
     end
 
+    it "取得先の応答を待つ間に同じ本の登録が終わったときは、登録済み（RQ-04）で断る" do
+      allow_any_instance_of(BookSources::Fake).to receive(:search).and_wrap_original do |search, *args, **kwargs|
+        create_user_book(user: user, book: create_book(isbn: isbn))
+        search.call(*args, **kwargs)
+      end
+
+      register(new_series_name: "星降る図書室")
+
+      expect(code).to eq "RQ-04"
+      expect([ UserBook.count, Book.count, user.series.count ]).to eq [ 1, 1, 0 ]
+    end
+
     it "ほかの人が登録した本は、自分も登録できる" do
       create_user_book(user: create_user, book: create_book(isbn: isbn))
 

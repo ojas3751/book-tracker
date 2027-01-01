@@ -28,6 +28,11 @@ class BookRegistration
   rescue ActiveRecord::RecordNotUnique
     # 同じ本の登録が同時に届いたとき（ボタンの二度押しなど）
     raise ApiError.new(:already_registered), cause: nil
+  rescue ActiveRecord::RecordInvalid
+    # 取得先の応答を待つ間に同じ本の登録が終わると、本の ISBN の重複の検査で先に止まる
+    raise ApiError.new(:already_registered), cause: nil if @user.user_books.joins(:book).exists?(books: { isbn: isbn })
+
+    raise
   end
 
   private

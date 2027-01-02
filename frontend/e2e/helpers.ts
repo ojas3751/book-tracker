@@ -6,27 +6,16 @@ export const STORAGE_STATE = "playwright/.auth/owner.json";
 /** ログインしていない状態。ログインの状態を使い回さないテストで使う */
 export const SIGNED_OUT = { cookies: [], origins: [] };
 
-/** 固定のユーザーの ID とパスワード（playwright.config.ts のとおり、環境変数から読む） */
-export function owner(): { loginId: string; password: string } {
-  const loginId = process.env.OWNER_LOGIN_ID;
-  const password = process.env.OWNER_PASSWORD;
-  if (!loginId || !password) {
-    throw new Error("OWNER_LOGIN_ID と OWNER_PASSWORD が必要です（手元ではリポジトリ直下の .env に書く）");
-  }
-  return { loginId, password };
-}
-
 /**
- * ログイン画面を開き、画面が動き出すまで待つ。
- * 動き出す前は入力できず、ログイン済みなら画面が移るので、確かめが終わってから操作するため。
- * ログイン画面は動き出すとすぐに、ログインしているかを Rails に確かめるので、その応答を目印にする
+ * ログインしていない状態でログイン画面を開き、画面が動き出すまで待つ。path にほかの画面を渡すと、
+ * ログイン画面に移るのを待つ。
+ * 移る前の画面も、ログインしているかを Rails に確かめるので、その応答は目印にしない（#66）。
+ * URL がログイン画面になってから、［ログイン］が押せる（動き出すと、この名前になる）のを待つ
  */
 export async function openLoginPage(page: Page, path = "/login"): Promise<void> {
-  const checked = page.waitForResponse(
-    (response) => response.url().endsWith("/api/session") && response.request().method() === "GET",
-  );
   await page.goto(path);
-  await checked;
+  await page.waitForURL((url) => url.pathname === "/login");
+  await expect(page.getByRole("button", { name: "ログイン", exact: true })).toBeEnabled();
 }
 
 /** ログイン画面で ID とパスワードを入れて［ログイン］を押す */

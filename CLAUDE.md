@@ -57,6 +57,10 @@ Issue と PR には **種類を1つ**、**領域を1つ以上**付ける。
 | Rails | 3000 |
 | 画面（`npm run dev`） | 3001 |
 | MySQL | 3306 |
+| E2E 用の Rails（`api-e2e`） | 3100 |
+| E2E 用の画面 | 3101 |
+
+E2E 用の2つは `npm run e2e` が起動するもので、ふだんは動いていない（下の「検査とテスト」）。
 
 Rails と MySQL は `127.0.0.1` にだけ開けている。画面は `http://127.0.0.1:3001` で開く（`localhost` だと Rails と別のサイトになり、ログインの Cookie が届かない）。画面の dev サーバーは、同じ LAN の端末から見た目を確かめられるよう、わざと LAN にも開けている（Next.js の既定のまま）。ただし API の宛先が `127.0.0.1:3000` なので、PC 以外から開くと API は呼べない（NW-01 になる）。また、開発サーバーは許したホスト名（`frontend/next.config.ts` の `allowedDevOrigins`）以外から開かれると画面が動かないので、LAN の端末から見るときは PC の LAN のアドレスを足す。
 
@@ -71,7 +75,9 @@ CI（`.github/workflows/ci.yml`）と同じものを手元で動かすときの�
 | Rails | `docker compose exec api bin/ci`（RuboCop、安全性の検査、RSpec） |
 | 画面 | `frontend/` で `npm run lint`、`npm run typecheck`、`npm test`、`npm run build` |
 | AWS の設計図 | `terraform -chdir=infra fmt -check`、`terraform -chdir=infra validate`（`infra/persistent` も同じ）。初めてのときは `terraform -chdir=infra init`。CI には入っていない |
-| 画面を本物のブラウザで動かすテスト（E2E） | `frontend/` で `npm run e2e`（Playwright）。Docker の Rails を使い、`.env` の固定のユーザーでログインする。画面の開発サーバーが動いていなければ起動する。初めてのときは `npx playwright install chromium` でブラウザを入れる |
+| 画面を本物のブラウザで動かすテスト（E2E） | `frontend/` で `npm run e2e`（Playwright）。ふだんの開発とは別の Rails（compose.yaml の `api-e2e`）と画面を起動するので、手で試す画面を開いたまま流せる。初めてのときは `npx playwright install chromium` でブラウザを入れる |
+
+E2E テストの DB は `book_tracker_e2e` で、流すたびに空から作り直す（`bin/rails e2e:reset`。開発の環境で、DB 名が `_e2e` で終わるときだけ動く）。本の情報は偽の取得先で、ログインはダミーの ID とパスワード（`frontend/e2e/env.ts`）。ID やパスワード、ポートを変えるときは、`env.ts`、compose.yaml の `api-e2e`、`.github/workflows/ci.yml` をそろえる。E2E 用の画面の出力先は `frontend/.next/e2e`、型の設定は `frontend/tsconfig.e2e.json`（本体の `tsconfig.json` を Next.js に書き換えられないため）
 
 ---
 

@@ -46,7 +46,7 @@ RSpec.describe User do
   describe "作ったとき" do
     it "購入場所のタグの初期データを、決まった順で作る（3.3）" do
       user = create_user
-      expect(user.tags.kind_store.order(:sort_order).pluck(:name)).to eq %w[店頭 Kindle 楽天 Google]
+      expect(user.tags.kind_store.order(:sort_order).pluck(:name)).to eq %w[Kindle 楽天 Google その他]
     end
 
     it "設定を既定の値で作る（3.8）" do

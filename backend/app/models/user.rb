@@ -1,7 +1,7 @@
 # ログインのユーザー（要件定義書 7.5）。当面は固定のユーザーを1人だけ作る
 class User < ApplicationRecord
   # 購入場所のタグの初期データ（3.3）。並び順もこの順にする
-  INITIAL_STORE_TAG_NAMES = %w[店頭 Kindle 楽天 Google].freeze
+  INITIAL_STORE_TAG_NAMES = %w[Kindle 楽天 Google その他].freeze
 
   # パスワードの決まり（要件定義書 7.5）。使える文字は絞らない。
   # 長い方の上限は bcrypt の72バイト（has_secure_password が確かめる。日本語なら24文字ほど）

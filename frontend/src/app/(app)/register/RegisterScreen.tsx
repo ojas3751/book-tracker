@@ -2,19 +2,27 @@
 
 import { type FormEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/Button";
+import { LayerPanels } from "@/components/LayerPanels";
 import { LoadError } from "@/components/LoadError";
 import { Segmented } from "@/components/Segmented";
+import { useToast } from "@/components/Toast";
 import { api } from "@/lib/api/client";
 import { type AppError, toAppError } from "@/lib/api/errors";
 import { request } from "@/lib/api/request";
 import { type FoundBook, type LabelOption, filterByLabels, isIsbnShape, labelOptions } from "@/lib/bookSearch";
+import { useLayers } from "@/lib/useLayers";
 import { useStarted } from "@/lib/useStarted";
 import { type ViewMode, useViewMode } from "@/lib/viewMode";
+import { type Registered, RegistrationForm } from "./RegistrationForm";
 import { SearchResults } from "./SearchResults";
 
 // 本の登録の検索（要件定義書 3.1、4.4、4.9）。検索語はこの画面の中だけで持ち、画面の URL には付けない（7.6）。
 // 検索の欄と、件数・レーベル・表示の切り替えは、スクロールしても画面の上に残す。
+// 本を押すと、登録内容の入力を検索結果に重ねて開く（4.7。/register?reg=ISBN）。
 // 手で入力して登録する入口は M7、シリーズページなどの［＋］から開く形は M3 で作る
+
+/** 本の登録で重ねて開くもの */
+const REGISTER_LAYERS = ["reg"] as const;
 
 type Field = "title" | "author" | "isbn";
 
@@ -49,6 +57,36 @@ export function RegisterScreen() {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [view, setView] = useViewMode("register", "list");
   const lastId = useRef(0);
+
+  const layers = useLayers(REGISTER_LAYERS);
+  const openIsbn = layers.stack[0]?.id;
+  // 閉じてから同じ本を開き直したときに、前の入力が残らないように、開いた回数を入力欄の key に入れる
+  const [opened, setOpened] = useState(0);
+  const showToast = useToast();
+  // 登録の応答は、別の本に差し替えたあとで返ることがある。閉じてよいかは、返ったときに開いているもので決める
+  const latestLayers = useRef(layers);
+  useEffect(() => {
+    latestLayers.current = layers;
+  });
+
+  function openRegistration(isbn: string) {
+    if (isbn !== openIsbn) setOpened((count) => count + 1);
+    layers.openFromList({ kind: "reg", id: isbn });
+  }
+
+  function registered({ isbn, title, userBookId }: Registered) {
+    // 検索し直さずに、一覧の本に「登録済み」を付ける
+    setSearch((current) =>
+      current?.status === "ok"
+        ? {
+            ...current,
+            books: current.books.map((book) => (book.isbn === isbn ? { ...book, user_book_id: userBookId } : book)),
+          }
+        : current,
+    );
+    showToast(`「${title}」を登録しました`);
+    if (latestLayers.current.stack[0]?.id === isbn) latestLayers.current.closeTop();
+  }
 
   const found = search?.status === "ok" ? search : null;
   const allBooks = found?.books ?? NO_BOOKS;
@@ -116,7 +154,7 @@ export function RegisterScreen() {
         <form role="search" onSubmit={submit} className="flex flex-wrap items-center gap-2">
           <Segmented label="検索する項目" options={FIELDS} value={field} onChange={changeField} />
           {/* スマホでは項目の切り替えの下の行に、欄と［検索］を横に並べる */}
-          <div className="flex flex-[1_1_100%] gap-2 pc:flex-[1_1_280px]">
+          <div className="flex min-w-0 flex-[1_1_100%] gap-2 pc:flex-[1_1_280px]">
             <input
               type="search"
               aria-label={PLACEHOLDERS[field]}
@@ -176,8 +214,28 @@ export function RegisterScreen() {
       {found && allBooks.length === 0 && <Message>「{found.q}」に一致する本は見つかりませんでした</Message>}
       {found && allBooks.length > 0 && (
         // 検索、表示の切り替え、絞り込みが変わったら、出す件数を最初から数え直す
-        <SearchResults key={`${found.id}:${view}:${[...chosen].join("\n")}`} books={books} view={view} />
+        <SearchResults
+          key={`${found.id}:${view}:${[...chosen].join("\n")}`}
+          books={books}
+          view={view}
+          openIsbn={openIsbn}
+          onOpen={openRegistration}
+        />
       )}
+      <LayerPanels
+        layers={layers}
+        render={(layer) => ({
+          title: "登録内容の入力",
+          body: (
+            <RegistrationForm
+              key={`${layer.id}:${opened}`}
+              isbn={layer.id}
+              onRegistered={registered}
+              onCancel={layers.closeTop}
+            />
+          ),
+        })}
+      />
     </div>
   );
 }

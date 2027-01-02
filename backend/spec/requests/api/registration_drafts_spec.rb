@@ -101,7 +101,7 @@ RSpec.describe "Registration draft API", type: :request do
       series = create_series(user: user, name: "星降る図書室")
       empty = create_series(user: user, name: "別のシリーズ")
       create_user_book(user: user, series: series, purchase_status: :purchased, read_status: :finished,
-                       media_type: :paper, store_tag: store_tag(user, "店頭"), created_at: 2.days.ago)
+                       media_type: :paper, store_tag: store_tag(user, "その他"), created_at: 2.days.ago)
       create_user_book(user: user, series: series, purchase_status: :purchased, read_status: :tsundoku,
                        media_type: :ebook, store_tag: store_tag(user, "Kindle"), created_at: 1.day.ago)
       create_user_book(user: user, series: series)

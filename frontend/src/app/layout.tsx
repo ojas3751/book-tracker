@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ErrorDialogProvider } from "@/components/ErrorDialog";
 import { ThemeSync } from "@/components/ThemeSync";
+import { ToastProvider } from "@/components/Toast";
 import { APPLY_THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
@@ -20,7 +21,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="flex min-h-full flex-col">
         <ThemeSync />
-        <ErrorDialogProvider>{children}</ErrorDialogProvider>
+        <ErrorDialogProvider>
+          <ToastProvider>{children}</ToastProvider>
+        </ErrorDialogProvider>
       </body>
     </html>
   );

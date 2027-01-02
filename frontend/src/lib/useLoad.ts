@@ -23,9 +23,14 @@ export function useLoad<T>(load: () => Promise<T>): LoadState<T> & { reload: () 
     loadRef.current = load;
   });
 
+  // 開発中の React（Strict Mode）は effect を2回走らせる。2回目は、1回目の呼び出しの結果を待つ
+  // （呼び出しの回数に制限がある API を、2回呼ばないため）。reload() のときは呼び直す
+  const called = useRef<{ attempt: number; result: Promise<T> } | null>(null);
+
   useEffect(() => {
     let active = true;
-    loadRef.current().then(
+    if (called.current?.attempt !== attempt) called.current = { attempt, result: loadRef.current() };
+    called.current.result.then(
       (data) => active && setState({ status: "ok", data }),
       (thrown: unknown) => active && setState({ status: "error", error: toAppError(thrown) }),
     );

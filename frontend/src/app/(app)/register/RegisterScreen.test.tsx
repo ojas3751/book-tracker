@@ -1,12 +1,32 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { useState } from "react";
 import { renderToString } from "react-dom/server";
+import { ErrorDialogProvider } from "@/components/ErrorDialog";
+import { ToastProvider } from "@/components/Toast";
 import type { FoundBook } from "@/lib/bookSearch";
+import type { Layer } from "@/lib/layers";
+import type { Draft } from "@/lib/registration";
 import { RegisterScreen } from "./RegisterScreen";
 
 // API を差し替え、Rails の応答ごとの動きを確かめる
-const { getMock } = vi.hoisted(() => ({ getMock: vi.fn() }));
-vi.mock("@/lib/api/client", () => ({ api: { GET: getMock } }));
+const { getMock, postMock } = vi.hoisted(() => ({ getMock: vi.fn(), postMock: vi.fn() }));
+vi.mock("@/lib/api/client", () => ({ api: { GET: getMock, POST: postMock } }));
+
+// URL と戻る操作の扱いは useLayers のもの（E2E で確かめる）。ここでは開け閉めだけを持つものに差し替える
+vi.mock("@/lib/useLayers", () => ({
+  useLayers: () => {
+    const [stack, setStack] = useState<Layer[]>([]);
+    return {
+      stack,
+      openFromList: (layer: Layer) => setStack([layer]),
+      openOnTop: () => {},
+      closeTop: () => setStack([]),
+    };
+  },
+}));
+// jsdom には画面の幅の条件（matchMedia）が無い
+vi.mock("@/lib/useIsPhone", () => ({ useIsPhone: () => false }));
 
 // jsdom には IntersectionObserver が無い。テストから「一覧の終わりが近づいた」を起こせるようにする
 let reachEnd: () => void = () => {};
@@ -242,5 +262,146 @@ describe("本の登録の検索", () => {
     expect(results()).toHaveLength(40);
     act(() => reachEnd());
     expect(results()).toHaveLength(45);
+  });
+});
+
+describe("登録内容の入力", () => {
+  const ok = <T,>(data: T, status = 200) => ({ data, response: new Response(null, { status }) });
+  const apiError = (code: string, message: string, status: number) => ({
+    error: { error: { code, receipt: "3f9a1c2b", message } },
+    response: new Response(null, { status }),
+  });
+
+  const draftOf = (found: FoundBook, userBookId: number | null = null): Draft => ({
+    book: {
+      isbn: found.isbn,
+      title: found.title,
+      sub_title: null,
+      series_name: found.series_name,
+      authors: found.authors,
+      publisher: found.publisher,
+      book_format: "comic",
+      sales_date_raw: found.sales_date_raw,
+      sales_date: found.sales_date,
+    },
+    user_book_id: userBookId,
+    initial: {
+      series_choice: "new",
+      series_id: null,
+      new_series_name: "架空の本",
+      volume: 1,
+      preferred_format: "comic",
+      tracking: true,
+    },
+    series: [],
+  });
+  const tags = {
+    tags: [
+      { id: 11, name: "その他", kind: "store" },
+      { id: 21, name: "お気に入り", kind: "general" },
+    ],
+  };
+
+  /** 検索して、1冊目の入力欄を開く */
+  async function open(books: FoundBook[], draft: Draft = draftOf(books[0])) {
+    getMock.mockImplementation((path: string) =>
+      Promise.resolve(
+        path === "/api/book_search" ? found(books) : ok(path === "/api/tags" ? tags : draft),
+      ),
+    );
+    render(
+      <ErrorDialogProvider>
+        <ToastProvider>
+          <RegisterScreen />
+        </ToastProvider>
+      </ErrorDialogProvider>,
+    );
+    search("架空");
+    await screen.findByText(`${books.length}件見つかりました`);
+    fireEvent.click(within(results()[0]).getByRole("button"));
+    await screen.findByRole("heading", { name: "登録内容の入力" });
+  }
+
+  const click = (role: string, name: string) => fireEvent.click(screen.getByRole(role, { name }));
+  // 閉じたパネルの中身は、滑り出す動きのために残る。開いているかは印で見る
+  const panelOpen = () => document.querySelector("[data-layer-open]") !== null;
+
+  test("本を押すと入力欄を開き、登録すると閉じて、一覧に「登録済み」を付ける", async () => {
+    postMock.mockResolvedValue(ok({ user_book_id: 5, series_id: 3 }, 201));
+    await open([book(1), book(2)]);
+    await screen.findByRole("button", { name: "登録" });
+    expect(getMock).toHaveBeenCalledWith("/api/registration_draft", {
+      params: { query: { isbn: book(1).isbn } },
+    });
+    expect(screen.getByRole("textbox", { name: "シリーズの表示名" })).toHaveProperty("value", "架空の本");
+    expect(screen.getByRole("textbox", { name: "巻数" })).toHaveProperty("value", "1");
+    // 登録しているシリーズが無ければ、既存のシリーズは選べない
+    expect(screen.getByRole("radio", { name: "既存のシリーズ" })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("radio", { name: "購入予定" })).toHaveProperty("checked", true);
+    expect(screen.queryByRole("radio", { name: "積読" })).toBeNull();
+
+    click("checkbox", "お気に入り");
+    click("button", "登録");
+
+    await screen.findByText(`「架空の本 1」を登録しました`);
+    expect(postMock).toHaveBeenCalledWith("/api/user_books", {
+      body: {
+        isbn: book(1).isbn,
+        series_id: null,
+        new_series_name: "架空の本",
+        tracking: true,
+        preferred_format: "comic",
+        volume: 1,
+        purchase_status: "planned",
+        read_status: null,
+        media_type: null,
+        store_tag_id: null,
+        tag_ids: [21],
+      },
+    });
+    expect(panelOpen()).toBe(false);
+    expect(results()[0].textContent).toContain("登録済み");
+    expect(within(results()[0]).queryByRole("button")).toBeNull();
+    expect(results()[1].textContent).not.toContain("登録済み");
+  });
+
+  test("購入済みは購入場所が要る。失敗したら入力を残してポップアップを出す", async () => {
+    postMock.mockResolvedValue(apiError("RQ-03", "入力した内容を確かめてください", 422));
+    await open([book(1)]);
+    await screen.findByRole("button", { name: "登録" });
+
+    click("radio", "購入済み");
+    expect(screen.getByRole("radio", { name: "積読" })).toHaveProperty("checked", true);
+    expect(screen.getByRole("radio", { name: "紙媒体" })).toHaveProperty("checked", true);
+    click("button", "登録");
+    expect(screen.getByText("購入場所を選んでください")).toBeDefined();
+    expect(postMock).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByRole("combobox", { name: "購入場所" }), { target: { value: "11" } });
+    click("button", "登録");
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog.textContent).toContain("登録できませんでした");
+    expect(dialog.textContent).toContain("RQ-03 #3f9a1c2b");
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "閉じる" }));
+    expect(screen.getByRole("combobox", { name: "購入場所" })).toHaveProperty("value", "11");
+    expect(screen.getByRole("button", { name: "登録" })).toHaveProperty("disabled", false);
+  });
+
+  test("調べ直した本が登録済みなら、入力欄を出さない", async () => {
+    await open([book(1)], draftOf(book(1), 9));
+    await screen.findByText("この本はすでに登録されています");
+    expect(screen.queryByRole("button", { name: "登録" })).toBeNull();
+  });
+
+  test("［キャンセル］で閉じ、開き直すと入力は最初に戻る", async () => {
+    await open([book(1)]);
+    const name = await screen.findByRole("textbox", { name: "シリーズの表示名" });
+    fireEvent.change(name, { target: { value: "打ち替えた名前" } });
+    click("button", "キャンセル");
+    expect(panelOpen()).toBe(false);
+
+    fireEvent.click(within(results()[0]).getByRole("button"));
+    expect(await screen.findByRole("textbox", { name: "シリーズの表示名" })).toHaveProperty("value", "架空の本");
   });
 });

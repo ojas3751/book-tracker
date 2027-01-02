@@ -297,7 +297,7 @@ describe("登録内容の入力", () => {
   });
   const tags = {
     tags: [
-      { id: 11, name: "店頭", kind: "store" },
+      { id: 11, name: "その他", kind: "store" },
       { id: 21, name: "お気に入り", kind: "general" },
     ],
   };

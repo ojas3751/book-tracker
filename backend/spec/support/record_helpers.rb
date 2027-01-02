@@ -14,7 +14,7 @@ module RecordHelpers
     Series.create!({ user: user, name: "テストのシリーズ" }.merge(attrs))
   end
 
-  def store_tag(user, name = "店頭")
+  def store_tag(user, name = "その他")
     user.tags.kind_store.find_by!(name: name)
   end
 

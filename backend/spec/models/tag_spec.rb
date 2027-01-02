@@ -14,16 +14,16 @@ RSpec.describe Tag do
 
   describe "同じ名前（3.3）" do
     it "同じ種類の中では作れない" do
-      expect(user.tags.new(name: "店頭", kind: :store)).not_to be_valid
+      expect(user.tags.new(name: "その他", kind: :store)).not_to be_valid
     end
 
     it "種類が違えば作れる" do
-      expect(user.tags.new(name: "店頭", kind: :general)).to be_valid
+      expect(user.tags.new(name: "その他", kind: :general)).to be_valid
     end
 
     it "ほかのユーザーなら作れる" do
       other = create_user
-      expect(other.tags.kind_store.where(name: "店頭")).to exist
+      expect(other.tags.kind_store.where(name: "その他")).to exist
     end
 
     it "大文字と小文字、全角と半角、ひらがなとカタカナの違いだけなら同じ名前とみなす" do

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { useState } from "react";
+import { startTransition, useState } from "react";
 import { renderToString } from "react-dom/server";
 import { ErrorDialogProvider } from "@/components/ErrorDialog";
 import { ToastProvider } from "@/components/Toast";
@@ -13,15 +13,16 @@ import { RegisterScreen } from "./RegisterScreen";
 const { getMock, postMock } = vi.hoisted(() => ({ getMock: vi.fn(), postMock: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ api: { GET: getMock, POST: postMock } }));
 
-// URL と戻る操作の扱いは useLayers のもの（E2E で確かめる）。ここでは開け閉めだけを持つものに差し替える
+// URL と戻る操作の扱いは useLayers のもの（E2E で確かめる）。ここでは開け閉めだけを持つものに差し替える。
+// 本物は、URL の変化を Next.js が startTransition で反映する（ほかの state の変化より後になる）ので、同じにする
 vi.mock("@/lib/useLayers", () => ({
   useLayers: () => {
     const [stack, setStack] = useState<Layer[]>([]);
     return {
       stack,
-      openFromList: (layer: Layer) => setStack([layer]),
+      openFromList: (layer: Layer) => startTransition(() => setStack([layer])),
       openOnTop: () => {},
-      closeTop: () => setStack([]),
+      closeTop: () => startTransition(() => setStack([])),
     };
   },
 }));
@@ -392,6 +393,24 @@ describe("登録内容の入力", () => {
     await open([book(1)], draftOf(book(1), 9));
     await screen.findByText("この本はすでに登録されています");
     expect(screen.queryByRole("button", { name: "登録" })).toBeNull();
+  });
+
+  test("別の本に差し替えるときも、閉じてから別の本を開くときも、直前の本の下調べは呼び直さない", async () => {
+    await open([book(1), book(2), book(3)]);
+    await screen.findByRole("button", { name: "登録" });
+    const asked = () =>
+      getMock.mock.calls
+        .filter(([path]) => path === "/api/registration_draft")
+        .map(([, options]) => options.params.query.isbn);
+
+    fireEvent.click(within(results()[1]).getByRole("button"));
+    await screen.findByRole("button", { name: "登録" });
+    expect(asked()).toEqual([book(1).isbn, book(2).isbn]);
+
+    click("button", "キャンセル");
+    fireEvent.click(within(results()[2]).getByRole("button"));
+    await screen.findByRole("button", { name: "登録" });
+    expect(asked()).toEqual([book(1).isbn, book(2).isbn, book(3).isbn]);
   });
 
   test("［キャンセル］で閉じ、開き直すと入力は最初に戻る", async () => {

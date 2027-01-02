@@ -4,7 +4,7 @@ import type { components } from "./api/schema";
 
 export type FoundBook = components["schemas"]["FoundBook"];
 
-const FORMAT_LABELS = { tankobon: "単行本", bunko: "文庫", shinsho: "新書", comic: "コミック" } as const;
+export const FORMAT_LABELS = { tankobon: "単行本", bunko: "文庫", shinsho: "新書", comic: "コミック" } as const;
 
 /**
  * タイトルの後ろに添える巻数。タイトルに同じ数字があるときは添えない（「35 35巻」と重ならないように）。

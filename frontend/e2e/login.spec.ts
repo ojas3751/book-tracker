@@ -1,12 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { SIGNED_OUT, openLoginPage, openMenuIfPhone, owner, submitLogin } from "./helpers";
+import { E2E_OWNER, WEB_URL } from "./env";
+import { SIGNED_OUT, openLoginPage, openMenuIfPhone, submitLogin } from "./helpers";
 
 // ログイン、ログインしていないときの移り方と戻り先、ログアウト（要件定義書 7.5）。
 // どれもログインしていない状態から始める
 test.use({ storageState: SIGNED_OUT });
 
 test("ログインしていないときは、ログイン画面に移り、ログインすると開こうとした画面に戻る", async ({ page }) => {
-  const { loginId, password } = owner();
+  const { loginId, password } = E2E_OWNER;
   await openLoginPage(page, "/settings");
   await expect(page).toHaveURL("/login?next=%2Fsettings");
 
@@ -16,8 +17,8 @@ test("ログインしていないときは、ログイン画面に移り、ロ�
 });
 
 test("「/」はホーム（本棚）に移る。ログイン画面には戻り先を付けない", async ({ page }) => {
-  const { loginId, password } = owner();
-  await page.goto("/");
+  const { loginId, password } = E2E_OWNER;
+  await openLoginPage(page, "/");
   await expect(page).toHaveURL("/login");
 
   await submitLogin(page, loginId, password);
@@ -26,7 +27,7 @@ test("「/」はホーム（本棚）に移る。ログイン画面には戻り�
 });
 
 test("ID かパスワードが違うときは、［ログイン］の上にエラーを出し、入力を残す", async ({ page }) => {
-  const { loginId } = owner();
+  const { loginId } = E2E_OWNER;
   await openLoginPage(page);
   await submitLogin(page, loginId, "wrong-password-e2e");
 
@@ -40,7 +41,7 @@ test("ID かパスワードが違うときは、［ログイン］の上にエ�
 
 test("ログアウトすると、ログイン画面に移り、ほかの画面も開けなくなる", async ({ page }, testInfo) => {
   // 保存したログインの状態を消さないよう、このテストの中でログインし直す
-  const { loginId, password } = owner();
+  const { loginId, password } = E2E_OWNER;
   await openLoginPage(page);
   await submitLogin(page, loginId, password);
   await expect(page).toHaveURL("/shelf");
@@ -69,7 +70,7 @@ test.describe("保存した表示の色", () => {
   test.use({
     storageState: {
       cookies: [],
-      origins: [{ origin: "http://127.0.0.1:3001", localStorage: [{ name: "book-tracker.theme", value: "dark" }] }],
+      origins: [{ origin: WEB_URL, localStorage: [{ name: "book-tracker.theme", value: "dark" }] }],
     },
   });
 

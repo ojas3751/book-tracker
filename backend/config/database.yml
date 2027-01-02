@@ -10,9 +10,10 @@ default: &default
   username: <%= ENV.fetch("DB_USERNAME") { "root" } %>
   password: <%= ENV["DB_PASSWORD"] %>
 
+# DB_NAME は、E2E テスト用の Rails だけが渡す（book_tracker_e2e。compose.yaml、.github/workflows/ci.yml）
 development:
   <<: *default
-  database: book_tracker_development
+  database: <%= ENV["DB_NAME"].presence || "book_tracker_development" %>
 
 # テストを動かすたびに中身を消して作り直す。development と同じ名前にしない
 test:

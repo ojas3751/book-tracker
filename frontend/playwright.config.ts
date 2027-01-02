@@ -1,20 +1,18 @@
 import { defineConfig, devices } from "@playwright/test";
+import { API_URL, WEB_URL } from "./e2e/env";
 
 // 画面を本物のブラウザで動かす自動テスト（E2E テスト。要件定義書 7.7）。npm run e2e で動かす。
-// Rails・MySQL・画面を一緒に起動し、ログインから画面の移り方までを通して確かめる。
+// Rails・MySQL・画面を一緒に起動し、ログインから本の登録までを通して確かめる。
 //
-// ログインする固定のユーザーは、環境変数 OWNER_LOGIN_ID と OWNER_PASSWORD から読む。
-// 手元では、リポジトリ直下の .env（docker compose と同じもの）を読む。CI ではダミーの値を渡す
-try {
-  process.loadEnvFile("../.env");
-} catch {
-  // .env が無い（CI など）。環境変数から読む
-}
+// ふだんの開発とは別の Rails（3100、偽の取得先、DB book_tracker_e2e）と画面（3101）を使う。
+// テストを流している間も、手で試す画面はそのまま使え、テストの本は手元の本棚に入らない
 
 const CI = !!process.env.CI;
 
 export default defineConfig({
   testDir: "./e2e",
+  globalSetup: "./e2e/global-setup.ts",
+  globalTeardown: "./e2e/global-teardown.ts",
   fullyParallel: true,
   forbidOnly: CI,
   // 失敗したテストをやり直すと、ログインの試行の回数（10分に5回）を余計に使うので、やり直さない
@@ -22,7 +20,7 @@ export default defineConfig({
   reporter: CI ? [["github"], ["html", { open: "never" }]] : [["list"], ["html", { open: "never" }]],
   use: {
     // 手元の開発と同じく 127.0.0.1 で開く（localhost だと Rails と別のサイトになり、ログインの Cookie が届かない）
-    baseURL: "http://127.0.0.1:3001",
+    baseURL: WEB_URL,
     trace: "retain-on-failure",
   },
   projects: [
@@ -38,17 +36,24 @@ export default defineConfig({
   ],
   webServer: [
     {
-      // 手元では docker compose で動かしている Rails をそのまま使う（動いていなければ起動する）。
-      // CI では Docker を使わず、Rails を直接起動する
-      command: CI ? "bin/rails server -b 127.0.0.1 -p 3000" : "docker compose up db api",
+      // 手元では E2E 用のコンテナ（compose.yaml の api-e2e）を起動する。CI では Docker を使わず、Rails を直接起動する
+      // （DB_NAME などの値は .github/workflows/ci.yml で渡す）。
+      // 手元では、起動の前に残っている E2E 用のコンテナを消す。docker compose down は profiles を付けた
+      // コンテナを残すので、そのまま起動すると、消えた古いネットワークを指していて「network not found」になる。
+      // 3100 が応えるときはこの起動は走らないので、使い回しているコンテナは消さない
+      command: CI
+        ? "bin/rails e2e:reset && bin/rails server -b 127.0.0.1 -p 3100 -P tmp/pids/e2e.pid"
+        : "docker compose rm --stop --force api-e2e && docker compose up api-e2e",
       cwd: CI ? "../backend" : "..",
-      url: "http://127.0.0.1:3000/api/health",
+      url: `${API_URL}/api/health`,
       reuseExistingServer: !CI,
       timeout: 180_000,
     },
     {
-      command: "npm run dev",
-      url: "http://127.0.0.1:3001/login",
+      command: "npx next dev -p 3101 -H 127.0.0.1",
+      // 出力先を分けて、ふだんの開発サーバー（3001）と並べて動かす。API の宛先は E2E 用の Rails にする
+      env: { NEXT_DIST_DIR: ".next/e2e", NEXT_PUBLIC_API_BASE_URL: API_URL },
+      url: `${WEB_URL}/login`,
       reuseExistingServer: !CI,
       timeout: 180_000,
     },

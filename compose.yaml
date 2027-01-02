@@ -19,12 +19,12 @@ services:
       timeout: 5s
       retries: 20
 
-  api:
+  api: &api
     build:
       context: ./backend
       dockerfile: Dockerfile.dev
     command: bash -c "bundle install && rm -f tmp/pids/server.pid && bin/rails server -b 0.0.0.0 -p 3000"
-    environment:
+    environment: &api-env
       DB_HOST: db
       DB_PASSWORD: ${DB_PASSWORD:-local-dev-only}
       # 固定のユーザーの ID とパスワード（bin/rails owner:setup で使う）。既定値は置かない。.env に書く（.env.example を参照）
@@ -40,6 +40,28 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  # E2E テスト用の Rails。npm run e2e が起動して、終わったら止める（frontend/playwright.config.ts）。
+  # api と別に動くので、テストを流している間も、手で試す画面（3001 と 3000）はそのまま使える。
+  # profiles を付けているので、docker compose up では起動しない
+  api-e2e:
+    <<: *api
+    profiles: [e2e]
+    # 起動のたびに DB を空から作り直す。DB が無いと、/api/health が応えないため。
+    # 異常終了すると pid ファイルが残り、次の起動が「already running」で止まるので、api と同じく先に片付ける
+    command: bash -c "(bundle check || bundle install) && rm -f tmp/pids/e2e.pid && bin/rails e2e:reset && bin/rails server -b 0.0.0.0 -p 3100 -P tmp/pids/e2e.pid"
+    environment:
+      <<: *api-env
+      DB_NAME: book_tracker_e2e
+      # 外を呼ばない偽の取得先にする
+      BOOK_SOURCE: fake
+      # E2E 用の画面だけから書き込める
+      ALLOWED_ORIGINS: http://127.0.0.1:3101
+      # テスト用の DB にだけ作るユーザー。秘密情報ではない（frontend/e2e/env.ts、CI と同じ値）
+      OWNER_LOGIN_ID: e2e-owner
+      OWNER_PASSWORD: e2e-dummy-password
+    ports:
+      - "127.0.0.1:3100:3100"
 
 volumes:
   db-data:

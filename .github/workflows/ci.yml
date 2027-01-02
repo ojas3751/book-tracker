@@ -101,7 +101,8 @@ jobs:
           git diff --exit-code -- openapi/
 
   # 画面を本物のブラウザで動かす自動テスト（E2E テスト。Playwright）。
-  # MySQL・Rails・画面を一緒に起動し、手元と同じく 127.0.0.1 で開く（frontend/playwright.config.ts）
+  # MySQL・Rails・画面を一緒に起動し、手元と同じく 127.0.0.1 で開く（frontend/playwright.config.ts）。
+  # 宛先と DB 名は、手元の E2E 用（compose.yaml の api-e2e）と同じにする
   e2e:
     runs-on: ubuntu-latest
     services:
@@ -122,6 +123,8 @@ jobs:
       DB_HOST: 127.0.0.1
       # CI の中だけで使い捨てる値。秘密情報ではない
       DB_PASSWORD: ci-only
+      DB_NAME: book_tracker_e2e
+      ALLOWED_ORIGINS: http://127.0.0.1:3101
       OWNER_LOGIN_ID: e2e-owner
       OWNER_PASSWORD: e2e-dummy-password
       # 本の情報の取得先は偽物にする（外の API を呼ばない）
@@ -147,11 +150,8 @@ jobs:
       - run: npx playwright install --with-deps chromium
         working-directory: frontend
 
-      # DB を作り、固定のユーザーを上のダミーの値で作る
-      - run: bin/rails db:prepare && bin/rails owner:setup
-        working-directory: backend
-
-      # Rails と画面の開発サーバーは、Playwright が起動する
+      # Rails と画面の開発サーバーは、Playwright が起動する。
+      # DB と固定のユーザーは、起動の前に bin/rails e2e:reset が作る
       - run: npm run e2e
         working-directory: frontend
 

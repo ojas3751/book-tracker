@@ -37,10 +37,13 @@ export default defineConfig({
   webServer: [
     {
       // 手元では E2E 用のコンテナ（compose.yaml の api-e2e）を起動する。CI では Docker を使わず、Rails を直接起動する
-      // （DB_NAME などの値は .github/workflows/ci.yml で渡す）
+      // （DB_NAME などの値は .github/workflows/ci.yml で渡す）。
+      // 手元では、起動の前に残っている E2E 用のコンテナを消す。docker compose down は profiles を付けた
+      // コンテナを残すので、そのまま起動すると、消えた古いネットワークを指していて「network not found」になる。
+      // 3100 が応えるときはこの起動は走らないので、使い回しているコンテナは消さない
       command: CI
         ? "bin/rails e2e:reset && bin/rails server -b 127.0.0.1 -p 3100 -P tmp/pids/e2e.pid"
-        : "docker compose up api-e2e",
+        : "docker compose rm --stop --force api-e2e && docker compose up api-e2e",
       cwd: CI ? "../backend" : "..",
       url: `${API_URL}/api/health`,
       reuseExistingServer: !CI,

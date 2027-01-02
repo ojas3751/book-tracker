@@ -287,13 +287,14 @@ terraform -chdir=infra plan -refresh=false
 打つのは、エディタの外の PowerShell 7（`cd <このリポジトリのフォルダ>` のあと）。
 
 1. Docker Desktop を起動する（起動していないと、料金が始まった後で止まる）
-2. `pwsh scripts/aws/start.ps1`
+2. **前に AWS に置いたあとでアプリを直したとき**は、先に `pwsh scripts/aws/deploy.ps1`（main を最新にして、変更の無い状態で打つ）。`start.ps1` は S3 に前のアプリがあればそれを使うので、打たないと直す前のアプリが起動する。AWS に何も無いときの `deploy.ps1` は、S3 に置くところまで
+3. `pwsh scripts/aws/start.ps1`
    - MFA の6桁は、認証アプリの `booktracker-worker` の数字。一度使った数字は使えないので、切り替わってから入れる
    - 作る一覧の最後が `24 to add, 0 to change, 0 to destroy` なら `yes`（数は、設計図を直すと変わる）
    - バックアップがあるときは「DB を書き戻しました。件数も退避したときと一致しています。」と出る
-3. 表示された URL を開く。IP は作るたびに変わる。スマホは自宅の Wi-Fi につなぐ（モバイル回線では開けない）
-4. 途中でアプリを入れ替えるときは `pwsh scripts/aws/deploy.ps1`
-5. **ログインしたまま** `pwsh scripts/aws/stop.ps1` → 消す一覧が `24 to destroy` なら `yes` → 「消しました」と出れば終わり
+4. 表示された URL を開く。IP は作るたびに変わる。スマホは自宅の Wi-Fi につなぐ（モバイル回線では開けない）
+5. 途中でアプリを入れ替えるときは `pwsh scripts/aws/deploy.ps1`
+6. **ログインしたまま** `pwsh scripts/aws/stop.ps1` → 消す一覧が `24 to destroy` なら `yes` → 「消しました」と出れば終わり
 
 ### 組み立て方
 

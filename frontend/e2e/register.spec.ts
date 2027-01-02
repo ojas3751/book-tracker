@@ -55,6 +55,32 @@ test("検索した本を、購入済みと購入場所を選んで登録する�
   await expect(form(page).getByRole("button", { name: "登録", exact: true })).toHaveCount(0);
 });
 
+// 呼ぶ回数は、URL の反映の順（本物の Next.js の動き）で変わるので、本物のブラウザでも確かめる
+test("別の本に差し替えても、閉じて開き直しても、下調べの API は開いた本の分だけ呼ぶ", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "phone", "スマホは、シートを開いている間、後ろの一覧を押せない");
+  const asked: (string | null)[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (request.method() === "GET" && url.pathname === "/api/registration_draft") asked.push(url.searchParams.get("isbn"));
+  });
+  // どのテストも登録しない本を使う
+  const open = async (title: string) => {
+    await results(page).getByRole("button", { name: title }).click();
+    await expect(form(page).getByRole("paragraph").filter({ hasText: title })).toBeVisible();
+    await expect(form(page).getByRole("button", { name: "登録", exact: true })).toBeVisible();
+  };
+  await page.goto("/register");
+  await search(page, "星降る図書室");
+
+  await open("星降る図書室 3 特装版");
+  await open("星降る図書室 小説版");
+  await page.getByRole("button", { name: "閉じる" }).click();
+  await expect(form(page)).toBeHidden();
+  await open("星降る図書室 3 特装版");
+
+  expect(asked).toEqual(["9789999000042", "9789999000066", "9789999000042"]);
+});
+
 test("取得先が失敗したときは、エラーコードと［もう一度検索］を出す", async ({ page }) => {
   await page.goto("/register");
   await search(page, "エラーを起こす");

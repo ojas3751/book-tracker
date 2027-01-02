@@ -60,8 +60,13 @@ export function RegisterScreen() {
 
   const layers = useLayers(REGISTER_LAYERS);
   const openIsbn = layers.stack[0]?.id;
-  // 閉じてから同じ本を開き直したときに、前の入力が残らないように、開いた回数を入力欄の key に入れる
-  const [opened, setOpened] = useState(0);
+  // 閉じてから同じ本を開き直したときに、前の入力が残らないように、開いた回数を入力欄の key に入れる。
+  // 回数は、本を押したときではなく、開いている本が変わったときに数える。URL の反映は押したあとになるので、
+  // 押したときに数えると、前の本の入力欄が作り直されて、下調べの API を呼び直す
+  const [opening, setOpening] = useState({ isbn: openIsbn, count: 0 });
+  if (opening.isbn !== openIsbn) {
+    setOpening({ isbn: openIsbn, count: openIsbn ? opening.count + 1 : opening.count });
+  }
   const showToast = useToast();
   // 登録の応答は、別の本に差し替えたあとで返ることがある。閉じてよいかは、返ったときに開いているもので決める
   const latestLayers = useRef(layers);
@@ -70,7 +75,6 @@ export function RegisterScreen() {
   });
 
   function openRegistration(isbn: string) {
-    if (isbn !== openIsbn) setOpened((count) => count + 1);
     layers.openFromList({ kind: "reg", id: isbn });
   }
 
@@ -228,7 +232,7 @@ export function RegisterScreen() {
           title: "登録内容の入力",
           body: (
             <RegistrationForm
-              key={`${layer.id}:${opened}`}
+              key={`${layer.id}:${opening.count}`}
               isbn={layer.id}
               onRegistered={registered}
               onCancel={layers.closeTop}
